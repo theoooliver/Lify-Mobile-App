@@ -27,10 +27,14 @@ export default function ExploreScreen() {
           console.log("⚠️ No workouts found in Firestore.");
         }
 
-        const workoutsList = workoutsSnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
+        const workoutsList = workoutsSnapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            title: data.title,
+            exercises: data.exercises || [],
+          };
+        });
 
         console.log("🏋️‍♂️ Processed workouts:", workoutsList);
         setWorkouts(workoutsList);
