@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Font from 'expo-font';
-import AppLoading from 'expo-app-loading';
+import * as SplashScreen from 'expo-splash-screen';
 import OpeningScreen from './screens/OpeningScreen';
 import LoginScreen from './screens/LoginScreen';
+import SignUpScreen from './screens/SignUpScreen';
+import MainScreen from './screens/MainScreen';
 
-const Stack = createStackNavigator();
+const Stack = createNativeStackNavigator();
 
 export default function App() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
@@ -19,11 +21,12 @@ export default function App() {
   };
 
   useEffect(() => {
-    loadFonts();
+    SplashScreen.preventAutoHideAsync();
+    loadFonts().then(() => SplashScreen.hideAsync());
   }, []);
 
   if (!fontsLoaded) {
-    return <AppLoading />;
+    return null;
   }
 
   return (
@@ -31,6 +34,8 @@ export default function App() {
       <Stack.Navigator initialRouteName="Opening" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Opening" component={OpeningScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="SignUp" component={SignUpScreen} />
+        <Stack.Screen name="Main" component={MainScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
