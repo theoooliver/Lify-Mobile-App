@@ -1,48 +1,50 @@
 import React from 'react';
-import { SafeAreaView, ScrollView, Image, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView, ScrollView, Image, Text, TextInput, TouchableOpacity, StyleSheet, View } from 'react-native';
 
 function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView style={styles.scrollView}>
-        <Image
-          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/5a711d0f-2b07-4b02-86fd-b36d3d5c1174" }}
-          resizeMode={"contain"}
-          style={styles.image}
-        />
-        <Text style={styles.label}>
-          {"Email"}
-        </Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Enter your email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <Text style={styles.label}>
-          {"Password"}
-        </Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Enter your password"
-          secureTextEntry
-        />
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => alert('Pressed!')}
-        >
-          <Text style={styles.buttonText}>
-            {"Log in"}
+      <ScrollView contentContainerStyle={styles.scrollViewContent}>
+        <View style={styles.container}>
+          <Image
+            source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/5a711d0f-2b07-4b02-86fd-b36d3d5c1174" }}
+            resizeMode={"contain"}
+            style={styles.image}
+          />
+          <Text style={styles.label}>
+            {"Email"}
           </Text>
-        </TouchableOpacity>
-        <Text style={styles.centerText}>
-          {"Don’t have an account?"}
-        </Text>
-        <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
-          <Text style={styles.linkText}>
-            {"Sign Up"}
+          <TextInput
+            style={styles.inputBox}
+            placeholder="Enter your email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <Text style={styles.label}>
+            {"Password"}
           </Text>
-        </TouchableOpacity>
+          <TextInput
+            style={styles.inputBox}
+            placeholder="Enter your password"
+            secureTextEntry
+          />
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => navigation.navigate('Main')}
+          >
+            <Text style={styles.buttonText}>
+              {"Log in"}
+            </Text>
+          </TouchableOpacity>
+          <Text style={styles.centerText}>
+            {"Don’t have an account?"}
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
+            <Text style={styles.linkText}>
+              {"Sign Up"}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -53,14 +55,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
-  scrollView: {
-    flex: 1,
-        backgroundColor: "#FFFFFF",
+  scrollViewContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingTop: 79,
-    paddingBottom: 20, // Add padding to the bottom to ensure content is not cut off
+    paddingBottom: 20,
+  },
+  container: {
+    alignItems: 'center',
+    width: '100%',
   },
   image: {
     height: 340,
+    width: '80%', // Ensure the image has a width
     marginBottom: 37,
     marginHorizontal: 6,
   },
@@ -69,7 +77,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "bold",
     marginBottom: 1,
-    marginLeft: 63,
+    alignSelf: 'flex-start',
+    marginLeft: 55,
   },
   inputBox: {
     height: 51,
@@ -78,7 +87,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderWidth: 1,
     marginBottom: 19,
-    marginHorizontal: 55,
+    width: '80%',
     paddingHorizontal: 10,
   },
   button: {
@@ -89,7 +98,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 22,
     marginBottom: 9,
-    marginHorizontal: 40,
+    width: '80%',
   },
   buttonText: {
     color: "#FFFFFF",
