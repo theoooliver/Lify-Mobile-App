@@ -1,28 +1,52 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { SafeAreaView, ScrollView, Image, Text, StyleSheet } from 'react-native';
 
 function OpeningScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     const timer = setTimeout(() => {
-      navigation.navigate('Main');
+      navigation.navigate('Login');
     }, 3000);
 
     return () => clearTimeout(timer);
   }, [navigation]);
 
   return (
-    <View style={styles.container}>
-      <Text>Opening Screen</Text>
-    </View>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.scrollView}>
+        <Image
+          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/88a824f8-982f-49dc-9397-dcbd49f933d9" }}
+          resizeMode={"contain"}
+          style={styles.image}
+        />
+        <Text style={styles.text}>
+          {"Lify"}
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  scrollView: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: "#3D8E33",
+  },
+  image: {
+    height: 302,
+    width: '80%',
+    marginBottom: 9,
+  },
+  text: {
+    color: "#FFFFFF",
+    fontSize: 48,
+    textAlign: "center",
+    fontFamily: 'Electrolize-Regular',
   },
 });
 

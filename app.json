@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "lify-app",
+    "name": "LifyApp",
     "slug": "lify-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,8 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.lify-app"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,6 +24,21 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            {
+              "Electrolize-Regular": "./assets/fonts/Electrolize-Regular.ttf"
+            }
+          ]
+        }
+      ]
+    ]
   }
 }
