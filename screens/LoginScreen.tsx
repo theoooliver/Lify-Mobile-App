@@ -1,33 +1,46 @@
 import React from 'react';
-import { SafeAreaView, View, ScrollView, Image, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView, ScrollView, Image, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 
-function LoginScreen() {
+function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.scrollView}>
         <Image
-          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/b2feceb8-7223-44c8-8271-ee32e1663cfd" }}
-          resizeMode={"stretch"}
+          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/5a711d0f-2b07-4b02-86fd-b36d3d5c1174" }}
+          resizeMode={"contain"}
           style={styles.image}
         />
         <Text style={styles.label}>
-          {"Username"}
+          {"Email"}
         </Text>
-        <View style={styles.centeredView}>
-          <View style={styles.inputBox} />
-        </View>
+        <TextInput
+          style={styles.inputBox}
+          placeholder="Enter your email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
         <Text style={styles.label}>
           {"Password"}
         </Text>
-        <View style={styles.centeredView}>
-          <View style={styles.inputBox} />
-        </View>
+        <TextInput
+          style={styles.inputBox}
+          placeholder="Enter your password"
+          secureTextEntry
+        />
         <TouchableOpacity
           style={styles.button}
           onPress={() => alert('Pressed!')}
         >
           <Text style={styles.buttonText}>
             {"Log in"}
+          </Text>
+        </TouchableOpacity>
+        <Text style={styles.centerText}>
+          {"Don’t have an account?"}
+        </Text>
+        <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
+          <Text style={styles.linkText}>
+            {"Sign Up"}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -42,30 +55,31 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+        backgroundColor: "#FFFFFF",
     paddingTop: 79,
+    paddingBottom: 20, // Add padding to the bottom to ensure content is not cut off
   },
   image: {
-    height: 363,
-    marginBottom: 38,
+    height: 340,
+    marginBottom: 37,
     marginHorizontal: 6,
   },
   label: {
     color: "#000000",
     fontSize: 15,
-    marginLeft: 62,
-  },
-  centeredView: {
-    alignItems: "center",
+    fontWeight: "bold",
+    marginBottom: 1,
+    marginLeft: 63,
   },
   inputBox: {
-    width: 282,
     height: 51,
     backgroundColor: "#FFFFFF",
     borderColor: "#3D8E33",
     borderRadius: 15,
     borderWidth: 1,
-    marginBottom: 20,
+    marginBottom: 19,
+    marginHorizontal: 55,
+    paddingHorizontal: 10,
   },
   button: {
     alignItems: "center",
@@ -74,11 +88,26 @@ const styles = StyleSheet.create({
     borderRadius: 33,
     borderWidth: 1,
     paddingVertical: 22,
+    marginBottom: 9,
     marginHorizontal: 40,
   },
   buttonText: {
     color: "#FFFFFF",
     fontSize: 24,
+    fontWeight: "bold",
+  },
+  centerText: {
+    color: "#000000",
+    fontSize: 15,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 10,
+  },
+  linkText: {
+    color: "#3D8E33",
+    fontSize: 15,
+    fontWeight: "bold",
+    textAlign: "center",
   },
 });
 

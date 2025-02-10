@@ -29,7 +29,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#3D8E33",
   },
   scrollView: {
     flexGrow: 1,
