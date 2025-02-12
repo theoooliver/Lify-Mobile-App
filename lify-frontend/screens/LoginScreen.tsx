@@ -1,7 +1,43 @@
-import React from 'react';
-import { SafeAreaView, ScrollView, Image, Text, TextInput, TouchableOpacity, StyleSheet, View } from 'react-native';
+// LoginScreen.tsx
+import React, { useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  Image,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  View,
+  Alert
+} from 'react-native';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebaseConfig'; // Adjust the path as necessary
+import { setAuthToken } from '../apiService';
 
 function LoginScreen({ navigation }: { navigation: any }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleLogin = async () => {
+    try {
+      // Sign in using Firebase Authentication
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      
+      // Optionally retrieve the ID token if you need it for backend API calls
+      const token = await user.getIdToken();
+      setAuthToken(token);
+      console.log('Login successful. Token:', token);
+      
+      // Navigate to the Main screen after a successful login
+      navigation.navigate('Main');
+    } catch (error: any) {
+      console.error('Login error:', error);
+      Alert.alert('Login Error', error.message);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
@@ -11,38 +47,29 @@ function LoginScreen({ navigation }: { navigation: any }) {
             resizeMode={"contain"}
             style={styles.image}
           />
-          <Text style={styles.label}>
-            {"Email"}
-          </Text>
+          <Text style={styles.label}>Email</Text>
           <TextInput
             style={styles.inputBox}
             placeholder="Enter your email"
             keyboardType="email-address"
             autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
           />
-          <Text style={styles.label}>
-            {"Password"}
-          </Text>
+          <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.inputBox}
             placeholder="Enter your password"
             secureTextEntry
+            value={password}
+            onChangeText={setPassword}
           />
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => navigation.navigate('Main')}
-          >
-            <Text style={styles.buttonText}>
-              {"Log in"}
-            </Text>
+          <TouchableOpacity style={styles.button} onPress={handleLogin}>
+            <Text style={styles.buttonText}>Log in</Text>
           </TouchableOpacity>
-          <Text style={styles.centerText}>
-            {"Don’t have an account?"}
-          </Text>
+          <Text style={styles.centerText}>Don’t have an account?</Text>
           <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
-            <Text style={styles.linkText}>
-              {"Sign Up"}
-            </Text>
+            <Text style={styles.linkText}>Sign Up</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -68,7 +95,7 @@ const styles = StyleSheet.create({
   },
   image: {
     height: 340,
-    width: '80%', // Ensure the image has a width
+    width: '80%',
     marginBottom: 37,
     marginHorizontal: 6,
   },

@@ -1,12 +1,13 @@
 import React from 'react';
 import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
-import { NavigationProp } from '@react-navigation/native';
 
-function SignUpScreen({ navigation }: { navigation: NavigationProp<any> }) {
+function SignUpScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <Text style={styles.text}>Sign Up Screen</Text>
+        <Text style={styles.text}>
+          {"Sign Up Screen"}
+        </Text>
       </View>
     </SafeAreaView>
   );
