@@ -16,7 +16,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
 
   const onChange = (event: DatePickerEvent, selectedDate?: Date | undefined) => {
     const currentDate = selectedDate || date;
-    setShow(false); // Hide the picker after selecting a date
+    setShow(false);
     setDate(currentDate);
   };
 
@@ -40,7 +40,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
         <TextInput
           style={styles.inputBox}
           placeholder="Enter your name"
-          onFocus={() => setShow(false)} // Hide the picker when this field is focused
+          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>
           {"Date of Birth"}
@@ -57,7 +57,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
             mode="date"
             display="default"
             onChange={onChange}
-            onTouchCancel={() => setShow(false)} // Hide the picker when touch is canceled
+            onTouchCancel={() => setShow(false)}
           />
         )}
         <Text style={styles.label}>
@@ -68,7 +68,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           placeholder="Enter your email"
           keyboardType="email-address"
           autoCapitalize="none"
-          onFocus={() => setShow(false)} // Hide the picker when this field is focused
+          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>
           {"Password"}
@@ -77,7 +77,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           style={styles.inputBox}
           placeholder="Enter your password"
           secureTextEntry
-          onFocus={() => setShow(false)} // Hide the picker when this field is focused
+          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>
           {"Confirm Password"}
@@ -86,7 +86,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           style={styles.inputBox}
           placeholder="Confirm your password"
           secureTextEntry
-          onFocus={() => setShow(false)} // Hide the picker when this field is focused
+          onFocus={() => setShow(false)}
         />
         <TouchableOpacity
           style={styles.button}
