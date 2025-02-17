@@ -1,29 +1,29 @@
 import React, { useState } from 'react';
 import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
-  const [date, setDate] = useState<Date | null>(null);
+  const [date, setDate] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [show, setShow] = useState(false);
 
-  interface DatePickerEvent {
-    type: string;
-    nativeEvent: { timestamp: number; };
-  }
+  const handleDateChange = (text: string) => {
+    // Remove non-numeric characters
+    const cleaned = ('' + text).replace(/\D/g, '');
 
-  const onChange = (event: DatePickerEvent, selectedDate?: Date) => {
-    const currentDate = selectedDate || date;
-    setShow(false);
-    setDate(currentDate);
-  };
+    // Limit the input to 8 characters
+    const limited = cleaned.slice(0, 8);
 
-  const showDatepicker = () => {
-    setShow(true);
+    // Format the cleaned input as MM/DD/YYYY
+    const match = limited.match(/^(\d{0,2})(\d{0,2})(\d{0,4})$/);
+    if (match) {
+      const formattedDate = [match[1], match[2], match[3]].filter(Boolean).join('/');
+      setDate(formattedDate);
+    } else {
+      setDate(limited);
+    }
   };
 
   const handleSignUp = async () => {
@@ -37,7 +37,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       email,
       password,
       displayName: name,
-      dateOfBirth: date ? date.toISOString() : null,
+      dateOfBirth: date ? new Date(date).toISOString() : null,
     };
 
     try {
@@ -67,30 +67,23 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
         <Text style={styles.label}>Please, enter your information:</Text>
+        <Text> </Text>
         <Text style={styles.label}>Name</Text>
         <TextInput
           style={styles.inputBox}
           placeholder="Enter your name"
           value={name}
           onChangeText={setName}
-          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>Date of Birth</Text>
-        <TouchableOpacity onPress={showDatepicker} style={styles.inputBox}>
-          <Text style={styles.dateText}>
-            {date ? date.toLocaleDateString() : "MM/DD/YYYY"}
-          </Text>
-        </TouchableOpacity>
-        {show && (
-          <DateTimePicker
-            testID="dateTimePicker"
-            value={date || new Date()}
-            mode="date"
-            display="default"
-            onChange={onChange}
-            onTouchCancel={() => setShow(false)}
-          />
-        )}
+        <TextInput
+          style={styles.inputBox}
+          placeholder="MM/DD/YYYY"
+          value={date}
+          onChangeText={handleDateChange}
+          keyboardType="numeric"
+          maxLength={10} // This ensures the input field only allows 10 characters including slashes
+        />
         <Text style={styles.label}>Email</Text>
         <TextInput
           style={styles.inputBox}
@@ -99,7 +92,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           autoCapitalize="none"
           value={email}
           onChangeText={setEmail}
-          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>Password</Text>
         <TextInput
@@ -108,7 +100,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           secureTextEntry
           value={password}
           onChangeText={setPassword}
-          onFocus={() => setShow(false)}
         />
         <Text style={styles.label}>Confirm Password</Text>
         <TextInput
@@ -117,7 +108,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           secureTextEntry
           value={confirmPassword}
           onChangeText={setConfirmPassword}
-          onFocus={() => setShow(false)}
         />
         <TouchableOpacity style={styles.button} onPress={handleSignUp}>
           <Text style={styles.buttonText}>Sign up</Text>
