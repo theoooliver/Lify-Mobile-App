@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -64,6 +65,9 @@ function SignUpScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
+        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+      </TouchableOpacity>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
         <Text style={styles.label}>Please, enter your information:</Text>
@@ -119,11 +123,11 @@ function SignUpScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
+  backButton: { position: 'absolute', top: 70, left: 20, zIndex: 1,},
   scrollViewContent: { flexGrow: 1, backgroundColor: "#FFFFFF", paddingTop: 62, alignItems: 'center' },
-  title: { color: "#3D8E33", fontSize: 32, fontWeight: "bold", textAlign: "center", marginBottom: 89 },
+  title: { color: "#3D8E33", fontSize: 32, fontWeight: "bold", textAlign: "center", marginBottom: 20 },
   label: { color: "#000000", fontSize: 15, fontWeight: "bold", marginBottom: 1, marginLeft: 37, alignSelf: 'flex-start' },
   inputBox: { height: 51, backgroundColor: "#FFFFFF", borderColor: "#3D8E33", borderRadius: 15, borderWidth: 1, marginBottom: 14, width: '85%', paddingHorizontal: 10, justifyContent: 'center' },
-  dateText: { color: "#000000" },
   button: { alignItems: "center", backgroundColor: "#3D8E33", borderColor: "#3D8E33", borderRadius: 33, borderWidth: 1, paddingVertical: 22, marginHorizontal: 40, marginBottom: 85, width: '85%' },
   buttonText: { color: "#FFFFFF", fontSize: 24, fontWeight: "bold" },
 });
