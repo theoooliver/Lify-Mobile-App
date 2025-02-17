@@ -1,24 +1,29 @@
+// routes/auth.js
 const express = require('express');
 const router = express.Router();
-const admin = require('../config/firebase'); // Adjust the path as needed
+const admin = require('../config/firebase'); // Firebase Admin instance
 
-// POST /api/register - Register a new user
+// If you haven't already, ensure your firebase config exports an admin instance.
+// You can also get a Firestore instance from admin like this:
+const firestore = admin.firestore();
+
+// POST /register - Register a new user
 router.post('/register', async (req, res) => {
   try {
     const { email, password, displayName, dateOfBirth } = req.body;
-    
-    // Create the user in Firebase Authentication
+
+    // Create the user using Firebase Admin's auth service
     const userRecord = await admin.auth().createUser({
       email,
       password,
       displayName,
     });
 
-    // Save additional user details in Firestore
-    await admin.firestore().collection('users').doc(userRecord.uid).set({
+    // Save additional user info in Firestore
+    await firestore.collection('users').doc(userRecord.uid).set({
       email: userRecord.email,
       displayName,
-      dateOfBirth, // Store as provided (you can choose to convert this to a timestamp if needed)
+      dateOfBirth, // Should be an ISO string or null
       createdAt: new Date().toISOString(),
     });
 

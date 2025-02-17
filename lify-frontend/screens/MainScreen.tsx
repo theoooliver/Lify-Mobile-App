@@ -1,6 +1,15 @@
 // MainScreen.tsx
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { 
+  SafeAreaView, 
+  View, 
+  ScrollView, 
+  Image, 
+  Text, 
+  StyleSheet, 
+  ActivityIndicator, 
+  TouchableOpacity 
+} from 'react-native';
 import { auth } from '../firebaseConfig'; // Adjust the path accordingly
 import { onAuthStateChanged } from 'firebase/auth';
 
@@ -11,11 +20,7 @@ function MainScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     // Listen for authentication state changes
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
-        setUser(currentUser);
-      } else {
-        setUser(null);
-      }
+      setUser(currentUser);
       setLoading(false);
     });
 
@@ -24,40 +29,66 @@ function MainScreen({ navigation }: { navigation: any }) {
   }, []);
 
   if (loading) {
-    return <ActivityIndicator size="large" />;
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ActivityIndicator size="large" color="#FFFFFF" />
+      </SafeAreaView>
+    );
   }
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
+        {/* Header Section: Display user info */}
+        <View style={styles.userInfoContainer}>
+          {user ? (
+            <>
+              <Text style={styles.infoText}>User ID: {user.uid}</Text>
+              <Text style={styles.infoText}>Email: {user.email}</Text>
+            </>
+          ) : (
+            <Text style={styles.infoText}>No user is logged in.</Text>
+          )}
+        </View>
+
+        {/* Navigation Sections */}
         <View style={styles.sectionContainer}>
-          <View style={styles.section}>
+          <TouchableOpacity 
+            style={styles.section} 
+            onPress={() => navigation.navigate('Workout')}
+          >
             <Image
               source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/f6682259-c51d-44f7-a635-3afa6ed5fc3d" }}
-              resizeMode="stretch"
+              resizeMode="contain"
               style={styles.image}
             />
             <Text style={styles.sectionText}>Workout</Text>
-          </View>
-          <View style={styles.section}>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.section} 
+            onPress={() => navigation.navigate('Diet')}
+          >
             <Image
               source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/7396fb24-acdf-4b03-81e8-6d55cad6582e" }}
-              resizeMode="stretch"
+              resizeMode="contain"
               style={styles.image}
             />
             <Text style={styles.sectionText}>Diet</Text>
-          </View>
-          <View style={styles.section}>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.section} 
+            onPress={() => navigation.navigate('Running')}
+          >
             <Image
               source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/ad2569f3-d8e7-4615-9c0e-6ab695063d2a" }}
-              resizeMode="stretch"
+              resizeMode="contain"
               style={styles.image}
             />
             <View style={styles.line1}></View>
             <View style={styles.line2}></View>
             <View style={styles.line3}></View>
             <Text style={styles.sectionText}>Running</Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -72,85 +103,69 @@ const styles = StyleSheet.create({
   scrollViewContent: {
     flexGrow: 1,
     backgroundColor: "#3D8E33",
-    paddingTop: 108,
-    paddingHorizontal: 34,
+    paddingTop: 40,
+    paddingHorizontal: 20,
+    alignItems: 'center',
   },
   userInfoContainer: {
     backgroundColor: "#3D8E33",
-    borderColor: "#FFFFFF",
-    borderRadius: 15,
-    borderWidth: 5,
-    paddingTop: 37,
-    paddingBottom: 8,
-    marginBottom: 27,
+    paddingVertical: 15,
+    marginBottom: 20,
     alignItems: 'center',
+    borderBottomColor: "#FFFFFF",
+    borderBottomWidth: 2,
+    width: '100%',
   },
   infoText: {
     color: "#FFFFFF",
-    fontSize: 18,
-    marginBottom: 10,
-  },
-  button: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    marginTop: 20,
-  },
-  buttonText: {
-    color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: 'bold',
+    marginVertical: 2,
   },
   sectionContainer: {
-    backgroundColor: "#3D8E33",
-    borderColor: "#FFFFFF",
-    borderRadius: 15,
-    borderWidth: 5,
-    paddingVertical: 17,
-    paddingHorizontal: 103,
-    marginBottom: 27,
+    width: '100%',
   },
   section: {
     backgroundColor: "#3D8E33",
     borderColor: "#FFFFFF",
     borderRadius: 15,
     borderWidth: 5,
-    paddingVertical: 17,
-    paddingHorizontal: 103,
-    marginBottom: 27,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    padding: 10,
   },
   image: {
     height: 163,
+    width: '100%',
   },
   sectionText: {
     color: "#FFFFFF",
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: "bold",
     textAlign: "center",
+    marginTop: 10,
   },
   line1: {
     position: "absolute",
     bottom: 65,
-    left: -31,
-    width: 68,
+    left: 65,
+    width: 45,
     height: 2,
     backgroundColor: "#FFFFFF",
   },
   line2: {
     position: "absolute",
     bottom: 51,
-    left: -22,
-    width: 88,
+    left: 85,
+    width: 55,
     height: 2,
     backgroundColor: "#FFFFFF",
   },
   line3: {
     position: "absolute",
     bottom: 37,
-    left: -3,
-    width: 88,
+    left: 105,
+    width: 65,
     height: 2,
     backgroundColor: "#FFFFFF",
   },
