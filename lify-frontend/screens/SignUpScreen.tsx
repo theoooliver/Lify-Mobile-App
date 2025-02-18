@@ -1,8 +1,16 @@
 // SignUpScreen.tsx
 import React, { useState } from 'react';
-import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { 
+  SafeAreaView, 
+  View, 
+  ScrollView, 
+  Text, 
+  TextInput, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Alert 
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -88,9 +96,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   // Otherwise, show the sign-up form.
   return (
     <SafeAreaView style={styles.safeArea}>
-      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
-      </TouchableOpacity>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
         <Text style={styles.label}>Please, enter your information:</Text>
@@ -153,12 +158,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: "#FFFFFF",
-  },
-  backButton: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    zIndex: 1,
   },
   scrollViewContent: {
     flexGrow: 1,
