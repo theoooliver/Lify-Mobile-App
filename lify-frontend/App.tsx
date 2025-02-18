@@ -7,7 +7,9 @@ import OpeningScreen from './screens/OpeningScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignUpScreen from './screens/SignUpScreen';
 import MainScreen from './screens/MainScreen';
-import WorkoutsScreen from './screens/WorkoutScreen';
+import WorkoutMain from './screens/WorkoutScreens/WorkoutMain';
+import DietMain from './screens/DietScreens/DietMain';
+import RunningMain from './screens/RunningScreens/RunningMain';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,7 +39,9 @@ export default function App() {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen name="Main" component={MainScreen} />
-        <Stack.Screen name="Workouts" component={WorkoutsScreen}/>
+        <Stack.Screen name="WorkoutMain" component={WorkoutMain} />
+        <Stack.Screen name="DietMain" component={DietMain} />
+        <Stack.Screen name="RunningMain" component={RunningMain} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -9,15 +9,15 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
 
+  // Handle date input: allow only numbers, limit to 8 digits, and format as MM/DD/YYYY
   const handleDateChange = (text: string) => {
     // Remove non-numeric characters
     const cleaned = ('' + text).replace(/\D/g, '');
-
-    // Limit the input to 8 characters
+    // Limit input to 8 characters (MMDDYYYY)
     const limited = cleaned.slice(0, 8);
-
-    // Format the cleaned input as MM/DD/YYYY
+    // Format as MM/DD/YYYY
     const match = limited.match(/^(\d{0,2})(\d{0,2})(\d{0,4})$/);
     if (match) {
       const formattedDate = [match[1], match[2], match[3]].filter(Boolean).join('/');
@@ -33,7 +33,8 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
-    // Build the payload; convert date to ISO string
+
+    // Build the payload; convert date to ISO string if provided
     const payload = {
       email,
       password,
@@ -47,7 +48,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Registration failed');
@@ -55,14 +56,35 @@ function SignUpScreen({ navigation }: { navigation: any }) {
 
       const data = await response.json();
       console.log('Registration successful:', data);
-      // Navigate to Main screen or another appropriate screen after sign-up
-      navigation.navigate('Main');
+      
+      // Set registration success state to display confirmation message
+      setRegistrationSuccess(true);
     } catch (error: any) {
       console.error('Registration error:', error);
       Alert.alert('Registration Error', error.message);
     }
   };
 
+  // If registration succeeded, show confirmation screen with a button to navigate to Login.
+  if (registrationSuccess) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.confirmationContainer}>
+          <Text style={styles.confirmationText}>
+            Your account has been created successfully!
+          </Text>
+          <TouchableOpacity 
+            style={styles.button} 
+            onPress={() => navigation.navigate('Login')}
+          >
+            <Text style={styles.buttonText}>Go to Login</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Otherwise, show the sign-up form.
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
@@ -86,7 +108,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           value={date}
           onChangeText={handleDateChange}
           keyboardType="numeric"
-          maxLength={10} // This ensures the input field only allows 10 characters including slashes
+          maxLength={10}
         />
         <Text style={styles.label}>Email</Text>
         <TextInput
@@ -122,14 +144,77 @@ function SignUpScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
-  backButton: { position: 'absolute', top: 70, left: 20, zIndex: 1,},
-  scrollViewContent: { flexGrow: 1, backgroundColor: "#FFFFFF", paddingTop: 62, alignItems: 'center' },
-  title: { color: "#3D8E33", fontSize: 32, fontWeight: "bold", textAlign: "center", marginBottom: 20 },
-  label: { color: "#000000", fontSize: 15, fontWeight: "bold", marginBottom: 1, marginLeft: 37, alignSelf: 'flex-start' },
-  inputBox: { height: 51, backgroundColor: "#FFFFFF", borderColor: "#3D8E33", borderRadius: 15, borderWidth: 1, marginBottom: 14, width: '85%', paddingHorizontal: 10, justifyContent: 'center' },
-  button: { alignItems: "center", backgroundColor: "#3D8E33", borderColor: "#3D8E33", borderRadius: 33, borderWidth: 1, paddingVertical: 22, marginHorizontal: 40, marginBottom: 85, width: '85%' },
-  buttonText: { color: "#FFFFFF", fontSize: 24, fontWeight: "bold" },
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  backButton: {
+    position: 'absolute',
+    top: 70,
+    left: 30,
+    zIndex: 1,
+  },
+  scrollViewContent: {
+    flexGrow: 1,
+    backgroundColor: "#FFFFFF",
+    paddingTop: 62,
+    alignItems: 'center',
+  },
+  title: {
+    color: "#3D8E33",
+    fontSize: 32,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  label: {
+    color: "#000000",
+    fontSize: 15,
+    fontWeight: "bold",
+    marginBottom: 1,
+    marginLeft: 37,
+    alignSelf: 'flex-start',
+  },
+  inputBox: {
+    height: 51,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#3D8E33",
+    borderRadius: 15,
+    borderWidth: 1,
+    marginBottom: 14,
+    width: '85%',
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  button: {
+    alignItems: "center",
+    backgroundColor: "#3D8E33",
+    borderColor: "#3D8E33",
+    borderRadius: 33,
+    borderWidth: 1,
+    paddingVertical: 22,
+    marginHorizontal: 40,
+    marginBottom: 85,
+    width: '85%',
+  },
+  buttonText: {
+    color: "#FFFFFF",
+    fontSize: 24,
+    fontWeight: "bold",
+  },
+  confirmationContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#FFFFFF',
+  },
+  confirmationText: {
+    fontSize: 20,
+    color: '#3D8E33',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
 });
 
 export default SignUpScreen;
