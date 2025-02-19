@@ -11,6 +11,7 @@ import {
   Alert 
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -96,10 +97,12 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   // Otherwise, show the sign-up form.
   return (
     <SafeAreaView style={styles.safeArea}>
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
+      </TouchableOpacity>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
         <Text style={styles.label}>Please, enter your information:</Text>
-        
+        <Text> </Text>
         <Text style={styles.label}>Name</Text>
         <TextInput
           style={styles.inputBox}
@@ -117,7 +120,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           keyboardType="numeric"
           maxLength={10}
         />
-        
         <Text style={styles.label}>Email</Text>
         <TextInput
           style={styles.inputBox}
@@ -159,6 +161,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
+  backButton: {
+    position: 'absolute',
+    top: 70,
+    left: 30,
+    zIndex: 1,
+  },
   scrollViewContent: {
     flexGrow: 1,
     backgroundColor: "#FFFFFF",
@@ -170,7 +178,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: "bold",
     textAlign: "center",
-    marginBottom: 89,
+    marginBottom: 20,
   },
   label: {
     color: "#000000",
