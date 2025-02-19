@@ -10,7 +10,8 @@ const admin = require('./config/firebase'); // This file should be converted too
 // Import your route modules
 const workoutsRouter = require('./routes/workouts');
 const exercisesRouter = require('./routes/exercises');
-const authRoutes = require('./routes/auth'); // New auth routes file
+const authRoutes = require('./routes/auth'); 
+const seedRoutes = require('./routes/seed');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -41,9 +42,11 @@ app.use('/api', authRoutes);
 
 // Protected routes: Workouts require authentication
 app.use('/api/workouts', verifyToken, workoutsRouter);
+app.use('/api/seed-exercises', seedRoutes);
 
 // Public routes: Exercises
 app.use('/api/exercises', exercisesRouter);
+
 
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
