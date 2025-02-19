@@ -1,15 +1,5 @@
-// SignUpScreen.tsx
 import React, { useState } from 'react';
-import { 
-  SafeAreaView, 
-  View, 
-  ScrollView, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
-  Alert 
-} from 'react-native';
+import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 
@@ -98,6 +88,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
+        <Icon name="leftsquareo" size={35} color="#3D8E33" />
       </TouchableOpacity>
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
@@ -110,7 +101,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           value={name}
           onChangeText={setName}
         />
-        
         <Text style={styles.label}>Date of Birth</Text>
         <TextInput
           style={styles.inputBox}
@@ -129,7 +119,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           value={email}
           onChangeText={setEmail}
         />
-        
         <Text style={styles.label}>Password</Text>
         <TextInput
           style={styles.inputBox}
@@ -138,7 +127,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           value={password}
           onChangeText={setPassword}
         />
-        
         <Text style={styles.label}>Confirm Password</Text>
         <TextInput
           style={styles.inputBox}
@@ -147,7 +135,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
           value={confirmPassword}
           onChangeText={setConfirmPassword}
         />
-        
         <TouchableOpacity style={styles.button} onPress={handleSignUp}>
           <Text style={styles.buttonText}>Sign up</Text>
         </TouchableOpacity>
