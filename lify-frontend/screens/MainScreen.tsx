@@ -95,9 +95,17 @@ function MainScreen({ navigation }: { navigation: any }) {
             ) : (
               <Text style={styles.modalText}>No user is logged in.</Text>
             )}
-            <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisible(false)}>
-              <Text style={styles.closeButtonText}>Close</Text>
-            </TouchableOpacity>
+            <View style={styles.buttonContainer}>
+              <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisible(false)}>
+                <Text style={styles.closeButtonText}>Close</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.logoutButton} onPress={() => {
+                setModalVisible(false);
+                navigation.navigate('Login');
+              }}>
+                <Text style={styles.logoutButtonText}>Logout</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -197,16 +205,36 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 10,
   },
-  closeButton: {
+  buttonContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
     marginTop: 20,
+  },
+  closeButton: {
     backgroundColor: '#3D8E33',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 5,
+    flex: 1,
+    marginRight: 10,
   },
   closeButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    textAlign: 'center',
+  },
+  logoutButton: {
+    backgroundColor: '#FF0000',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 5,
+    flex: 1,
+  },
+  logoutButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    textAlign: 'center',
   },
 });
 
