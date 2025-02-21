@@ -1,3 +1,7 @@
+// The seed works to add exercises to the database automatically.
+// I can add it myself, but if I need to add a lot at once, this is useful.
+
+
 const express = require('express');
 const router = express.Router();
 const admin = require('../config/firebase');
