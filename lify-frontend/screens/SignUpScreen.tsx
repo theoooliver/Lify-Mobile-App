@@ -33,7 +33,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
-
+  
     // Build the payload; convert date to ISO string if provided
     const payload = {
       email,
@@ -41,29 +41,33 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       displayName: name,
       dateOfBirth: date ? new Date(date).toISOString() : null,
     };
-
+  
     try {
-      const response = await fetch('http://localhost:3000/api/register', {
+      const response = await fetch('https://lify-app-production.up.railway.app/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
+  
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Registration failed');
       }
-
+  
       const data = await response.json();
       console.log('Registration successful:', data);
       
       // Set registration success state to display confirmation message
       setRegistrationSuccess(true);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Registration error:', error);
-      Alert.alert('Registration Error', error.message);
+      if (error instanceof Error) {
+        Alert.alert('Registration Error', error.message);
+      } else {
+        Alert.alert('Registration Error', 'An unknown error occurred');
+      }
     }
-  };
+  };  
 
   // If registration succeeded, show confirmation screen with a button to navigate to Login.
   if (registrationSuccess) {
