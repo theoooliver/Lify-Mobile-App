@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 // You can use environment variables or a config file for this URL.
-const API_BASE_URL = 'http://localhost:3000/api';
+const API_BASE_URL = 'https://lify-app-production.up.railway.app/api';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

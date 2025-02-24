@@ -28,42 +28,66 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   };
 
   const handleSignUp = async () => {
-    // Validate that passwords match
+    console.log('Signup button pressed');
+    // Validate passwords
     if (password !== confirmPassword) {
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
 
-    // Build the payload; convert date to ISO string if provided
+    // Convert "MM/DD/YYYY" into "YYYY-MM-DD"
+  let isoDate = null;
+  if (date) {
+    const parts = date.split('/');
+    if (parts.length === 3) {
+      const [month, day, year] = parts;
+      // Construct a date string in ISO format (without time zone conversion issues)
+      const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+      const parsedDate = new Date(formattedDate);
+      if (!isNaN(parsedDate.valueOf())) {
+        isoDate = parsedDate.toISOString();
+      } else {
+        console.error('Invalid date after parsing:', formattedDate);
+      }
+    }
+  }
+  
+    // Log payload before sending
     const payload = {
       email,
       password,
       displayName: name,
-      dateOfBirth: date ? new Date(date).toISOString() : null,
+      dateOfBirth: isoDate,
     };
-
+    console.log('Payload:', payload);
+  
     try {
-      const response = await fetch('http://localhost:3000/api/register', {
+      const response = await fetch('https://lify-app-production.up.railway.app/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
+      console.log('Fetch response:', response);
+  
       if (!response.ok) {
         const errorData = await response.json();
+        console.error('Server responded with error:', errorData);
         throw new Error(errorData.error || 'Registration failed');
       }
-
+      
       const data = await response.json();
       console.log('Registration successful:', data);
-      
-      // Set registration success state to display confirmation message
       setRegistrationSuccess(true);
-    } catch (error: any) {
-      console.error('Registration error:', error);
-      Alert.alert('Registration Error', error.message);
+    } catch (error) {
+      console.error('Registration error caught:', error);
+      if (error instanceof Error) {
+        Alert.alert('Registration Error', error.message);
+      } else {
+        Alert.alert('Registration Error', 'An unknown error occurred');
+      }
     }
   };
+  
 
   // If registration succeeded, show confirmation screen with a button to navigate to Login.
   if (registrationSuccess) {
