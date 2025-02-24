@@ -22,7 +22,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.lify.android",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./android/app/google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,11 +34,7 @@
       [
         "expo-font",
         {
-          "fonts": [
-            {
-              "Electrolize-Regular": "./assets/fonts/Electrolize-Regular.ttf"
-            }
-          ]
+          "Electrolize-Regular": "./assets/fonts/Electrolize-Regular.ttf"
         }
       ]
     ]
