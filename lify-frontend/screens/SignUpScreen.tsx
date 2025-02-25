@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
+import { auth } from '../firebaseConfig'; // Import Firebase auth
+import { signInWithEmailAndPassword } from 'firebase/auth'; // Import signInWithEmailAndPassword
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -36,21 +38,21 @@ function SignUpScreen({ navigation }: { navigation: any }) {
     }
 
     // Convert "MM/DD/YYYY" into "YYYY-MM-DD"
-  let isoDate = null;
-  if (date) {
-    const parts = date.split('/');
-    if (parts.length === 3) {
-      const [month, day, year] = parts;
-      // Construct a date string in ISO format (without time zone conversion issues)
-      const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-      const parsedDate = new Date(formattedDate);
-      if (!isNaN(parsedDate.valueOf())) {
-        isoDate = parsedDate.toISOString();
-      } else {
-        console.error('Invalid date after parsing:', formattedDate);
+    let isoDate = null;
+    if (date) {
+      const parts = date.split('/');
+      if (parts.length === 3) {
+        const [month, day, year] = parts;
+        // Construct a date string in ISO format (without time zone conversion issues)
+        const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+        const parsedDate = new Date(formattedDate);
+        if (!isNaN(parsedDate.valueOf())) {
+          isoDate = parsedDate.toISOString();
+        } else {
+          console.error('Invalid date after parsing:', formattedDate);
+        }
       }
     }
-  }
   
     // Log payload before sending
     const payload = {
@@ -78,6 +80,12 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       const data = await response.json();
       console.log('Registration successful:', data);
       setRegistrationSuccess(true);
+
+      // Sign in the user immediately after successful registration
+      await signInWithEmailAndPassword(auth, email, password);
+      
+      // Navigate directly to the Main screen
+      navigation.navigate('Main');
     } catch (error) {
       console.error('Registration error caught:', error);
       if (error instanceof Error) {
@@ -87,26 +95,6 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       }
     }
   };
-  
-
-  // If registration succeeded, show confirmation screen with a button to navigate to Login.
-  if (registrationSuccess) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.confirmationContainer}>
-          <Text style={styles.confirmationText}>
-            Your account has been created successfully!
-          </Text>
-          <TouchableOpacity 
-            style={styles.button} 
-            onPress={() => navigation.navigate('Login')}
-          >
-            <Text style={styles.buttonText}>Go to Login</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   // Otherwise, show the sign-up form.
   return (
