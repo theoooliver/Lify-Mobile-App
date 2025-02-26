@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import { auth } from '../firebaseConfig'; // Import Firebase auth
 import { signInWithEmailAndPassword } from 'firebase/auth'; // Import signInWithEmailAndPassword
+import { setAuthToken } from '../apiService'; // Import setAuthToken
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -82,8 +83,14 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       setRegistrationSuccess(true);
 
       // Sign in the user immediately after successful registration
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
       
+      // Optionally retrieve the ID token if you need it for backend API calls
+      const token = await user.getIdToken();
+      setAuthToken(token);
+      console.log('Login successful. Token:', token);
+
       // Navigate directly to the Main screen
       navigation.navigate('Main');
     } catch (error) {

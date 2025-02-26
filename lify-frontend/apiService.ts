@@ -5,6 +5,7 @@ let authToken: string | null = null;
 
 export const setAuthToken = (token: string) => {
   authToken = token;
+  console.log('Auth token set:', authToken);
 };
 
 export const getWorkouts = async () => {
@@ -15,6 +16,7 @@ export const getWorkouts = async () => {
     }
 
     const token = authToken || await user.getIdToken();
+    console.log('Fetching workouts with token:', token);
     const response = await axios.get('https://lify-app-production.up.railway.app/api/workouts', {
       headers: {
         Authorization: `Bearer ${token}`,
