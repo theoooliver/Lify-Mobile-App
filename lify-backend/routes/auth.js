@@ -3,6 +3,8 @@ const express = require('express');
 const router = express.Router();
 const admin = require('../config/firebase');
 const firestore = admin.firestore();
+import { updateProfile } from 'firebase/auth';
+
 
 // Import verifyToken if you need to protect any auth routes, e.g., update profile
 const verifyToken = require('../middleware/verifyToken');
@@ -60,6 +62,8 @@ router.put('/profile', verifyToken, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+await updateProfile(auth.currentUser, { displayName: newDisplayName });
 
 // GET /profile - Retrieves the user's profile data from Firestore
 router.get('/profile', verifyToken, async (req, res) => {
