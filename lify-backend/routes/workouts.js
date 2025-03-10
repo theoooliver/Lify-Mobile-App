@@ -79,5 +79,48 @@ router.get('/', async (req, res) => {
     }
   });
   
+// acessing each workout uniquely:
+router.get('/:workoutId', async (req, res) => {
+  try {
+    const { workoutId } = req.params;
+    const uid = req.user.uid; // Provided by your verifyToken middleware
+
+    // Get the workout header
+    const workoutDoc = await admin
+      .firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .get();
+
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+    const workoutData = workoutDoc.data();
+
+    // Get the exercises from the subcollection
+    const exercisesSnapshot = await admin
+      .firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .get();
+
+    const exercises = exercisesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    // Return combined workout details
+    res.status(200).json({
+      id: workoutDoc.id,
+      ...workoutData,
+      exercises,
+    });
+  } catch (error) {
+    console.error("Error fetching workout details:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
 
 module.exports = router;
