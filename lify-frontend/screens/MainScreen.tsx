@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal } from 'react-native';
+import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { auth } from '../firebaseConfig'; // Adjust the path accordingly
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
@@ -7,7 +7,6 @@ import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwes
 function MainScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [modalVisible, setModalVisible] = useState(false);
 
   useEffect(() => {
     // Listen for authentication state changes
@@ -20,16 +19,6 @@ function MainScreen({ navigation }: { navigation: any }) {
     return unsubscribe;
   }, []);
 
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      setModalVisible(false);
-      navigation.replace('Login');
-    } catch (error) {
-      console.error('Logout failed', error);
-    }
-  };
-
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -41,7 +30,7 @@ function MainScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.profileButton} onPress={() => setModalVisible(true)}>
+        <TouchableOpacity style={styles.profileButton} onPress={() => navigation.navigate('Profile')}>
           <Icon name="user-circle-o" size={50} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
@@ -86,37 +75,6 @@ function MainScreen({ navigation }: { navigation: any }) {
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* Modal for displaying user information */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>User Information</Text>
-            {user ? (
-              <>
-                <Text style={styles.modalText} numberOfLines={1} ellipsizeMode="tail">User ID: {user.uid}</Text>
-                <Text style={styles.modalText}>Name: {user.displayName || 'User'}</Text>
-                <Text style={styles.modalText}>Email: {user.email}</Text>
-              </>
-            ) : (
-              <Text style={styles.modalText}>No user is logged in.</Text>
-            )}
-            <View style={styles.buttonContainer}>
-              <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisible(false)}>
-                <Text style={styles.closeButtonText}>Close</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-                <Text style={styles.logoutButtonText}>Logout</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -190,68 +148,6 @@ const styles = StyleSheet.create({
     width: 65,
     height: 2,
     backgroundColor: "#FFFFFF",
-  },
-  modalContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  modalContent: {
-    width: '80%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.8,
-    shadowRadius: 2,
-    elevation: 5,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#3D8E33',
-  },
-  modalText: {
-    fontSize: 18,
-    marginBottom: 10,
-    color: '#333',
-    textAlign: 'left', // Align text to the left
-    width: '100%', // Ensure the text takes the full width
-  },
-  buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginTop: 20,
-  },
-  closeButton: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
-    marginRight: 10,
-  },
-  closeButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  logoutButton: {
-    backgroundColor: '#FF0000',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
-  },
-  logoutButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
   },
 });
 
