@@ -39,27 +39,28 @@ router.post('/register', async (req, res) => {
 router.put('/profile', verifyToken, async (req, res) => {
   try {
     const uid = req.user.uid;
-    let { displayName, dateOfBirth } = req.body;
+    const { displayName, password } = req.body;
 
-    // Optionally, convert dateOfBirth if it's in a non-ISO format (e.g., "MM/DD/YYYY")
-    if (dateOfBirth && dateOfBirth.includes('/')) {
-      const parts = dateOfBirth.split('/');
-      if (parts.length === 3) {
-        const [month, day, year] = parts;
-        const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-        const parsedDate = new Date(formattedDate);
-        if (!isNaN(parsedDate.valueOf())) {
-          dateOfBirth = parsedDate.toISOString();
-        }
-      }
+    // If neither field is provided, return an error
+    if (!displayName && !password) {
+      return res.status(400).json({ error: 'No update fields provided. Please include displayName and/or password.' });
     }
 
-    // Update the user's profile in Firestore
-    await firestore.collection('users').doc(uid).set({ displayName, dateOfBirth }, { merge: true });
-
-    // Update the Firebase Auth user record for displayName (if provided)
+    // Build the update object for Firebase Auth
+    const updateData = {};
     if (displayName) {
-      await admin.auth().updateUser(uid, { displayName });
+      updateData.displayName = displayName;
+    }
+    if (password) {
+      updateData.password = password;
+    }
+
+    // Update the Firebase Auth user record
+    await admin.auth().updateUser(uid, updateData);
+
+    // Optionally update Firestore if you're storing user profile info there (we update only the displayName)
+    if (displayName) {
+      await firestore.collection('users').doc(uid).set({ displayName }, { merge: true });
     }
 
     res.status(200).json({ message: 'Profile updated successfully.' });

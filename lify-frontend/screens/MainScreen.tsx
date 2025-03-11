@@ -3,6 +3,7 @@ import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndica
 import { auth } from '../firebaseConfig'; // Adjust the path accordingly
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
+import { useFocusEffect } from '@react-navigation/native';
 
 function MainScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<any>(null);
