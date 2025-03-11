@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal } from 'react-native';
 import { auth } from '../firebaseConfig'; // Adjust the path accordingly
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
+import { useFocusEffect } from '@react-navigation/native';
 
 function MainScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<any>(null);
@@ -19,6 +20,19 @@ function MainScreen({ navigation }: { navigation: any }) {
     // Clean up the listener on unmount
     return unsubscribe;
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const refreshUser = async () => {
+        if (auth.currentUser) {
+          await auth.currentUser.reload();
+          const updatedUser = auth.currentUser;
+          setUser(updatedUser);
+        }
+      };
+      refreshUser();
+    }, [])
+  );
 
   const handleLogout = async () => {
     try {
