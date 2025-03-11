@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { auth } from '../firebaseConfig'; // Adjust the path accordingly
 import { getFirestore, doc, getDoc } from 'firebase/firestore';
-import { signOut, updateProfile } from 'firebase/auth';
+import { signOut, updateProfile, updatePassword } from 'firebase/auth';
 import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
 
 const firestore = getFirestore(); // Initialize Firestore
@@ -10,6 +10,8 @@ const firestore = getFirestore(); // Initialize Firestore
 function ProfileScreen({ navigation }: { navigation: any }) {
   const user = auth.currentUser;
   const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [isEditing, setIsEditing] = useState(false);
 
@@ -51,11 +53,19 @@ function ProfileScreen({ navigation }: { navigation: any }) {
   };
 
   const handleUpdateProfile = async () => {
+    if (password !== confirmPassword) {
+      Alert.alert('Error', 'Passwords do not match');
+      return;
+    }
+
     try {
       if (user) {
         await updateProfile(user, { displayName });
+        if (password) {
+          await updatePassword(user, password);
+        }
       }
-      console.log('Profile updated:', { displayName });
+      console.log('Profile updated:', { displayName, password });
       setIsEditing(false);
     } catch (error) {
       console.error('Profile update failed', error);
@@ -64,6 +74,8 @@ function ProfileScreen({ navigation }: { navigation: any }) {
 
   const handleDiscardChanges = () => {
     setDisplayName(user?.displayName || '');
+    setPassword('');
+    setConfirmPassword('');
     setIsEditing(false);
   };
 
@@ -78,7 +90,6 @@ function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={styles.title}>User Information</Text>
         {user ? (
           <>
-            <Text style={styles.text} numberOfLines={1} ellipsizeMode="tail">User ID: {user.uid}</Text>
             {isEditing ? (
               <>
                 <TextInput
@@ -87,6 +98,22 @@ function ProfileScreen({ navigation }: { navigation: any }) {
                   onChangeText={setDisplayName}
                   placeholder="Name"
                   placeholderTextColor="#999"
+                />
+                <TextInput
+                  style={styles.input}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="New Password"
+                  placeholderTextColor="#999"
+                  secureTextEntry
+                />
+                <TextInput
+                  style={styles.input}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Confirm Password"
+                  placeholderTextColor="#999"
+                  secureTextEntry
                 />
                 <View style={styles.buttonContainer}>
                   <TouchableOpacity style={styles.saveButton} onPress={handleUpdateProfile}>
@@ -124,7 +151,7 @@ function ProfileScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F5F5F5",
   },
   header: {
     position: 'relative',
@@ -142,7 +169,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
     marginBottom: 20,
     color: '#3D8E33',
