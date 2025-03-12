@@ -135,9 +135,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginLeft: 5,
   },
-  icon: {
-    marginRight: 5,
-  },
+icon: {
+  marginRight: 5,
+},
   itemContainer: {
     padding: 15,
     marginBottom: 10,
