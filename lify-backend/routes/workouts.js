@@ -123,4 +123,135 @@ router.get('/:workoutId', async (req, res) => {
   }
 });
 
+// UPDATE SECION
+router.post('/:workoutId/exercises', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { workoutId } = req.params;
+    const exercise = req.body;
+    const workoutRef = admin.firestore().collection('users').doc(uid).collection('workouts').doc(workoutId);
+
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) { 
+      return res.status(404).json({ error: 'workout not found'});
+    }
+
+    const exercisesCollectionRef = workoutRef.collection('exercises');
+    const newExerciseRef = await exercisesCollectionRef.add(exercise);
+
+    res.status(201).json({ 
+      message: 'Exercise added successfully.',
+      exerciseId: newExerciseRef.id,
+    });
+  } catch (error) {
+    console.error('Error adding exercise:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// partial updates - changing sets or reps:
+router.put('/:workoutId/exercises/:exerciseId', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { workoutId, exerciseId } = req.params;
+    const updateData = req.body; // e.g. { sets: 4, reps: 10 }
+
+    const exerciseDocRef = admin
+      .firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+
+    // Check if the exercise doc exists
+    const docSnapshot = await exerciseDocRef.get();
+    if (!docSnapshot.exists) {
+      return res.status(404).json({ error: 'Exercise not found in this workout.' });
+    }
+
+    // Merge the new fields
+    await exerciseDocRef.set(updateData, { merge: true });
+
+    res.status(200).json({ message: 'Exercise updated successfully.' });
+  } catch (error) {
+    console.error('Error updating exercise:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete an Exercise from the list:
+// DELETE /api/workouts/:workoutId/exercises/:exerciseId
+router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { workoutId, exerciseId } = req.params;
+
+    const exerciseDocRef = admin
+      .firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+
+    // Check if the exercise doc exists
+    const docSnapshot = await exerciseDocRef.get();
+    if (!docSnapshot.exists) {
+      return res.status(404).json({ error: 'Exercise not found in this workout.' });
+    }
+
+    await exerciseDocRef.delete();
+
+    res.status(200).json({ message: 'Exercise deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting exercise:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// REMOVING AN ENTIRE WORKOUT:
+// DELETE /api/workouts/:workoutId
+router.delete('/:workoutId', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { workoutId } = req.params;
+
+    const workoutRef = admin
+      .firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId);
+
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    // First, delete all exercises in the subcollection
+    const exercisesRef = workoutRef.collection('exercises');
+    const exercisesSnapshot = await exercisesRef.get();
+    const batch = admin.firestore().batch();
+
+    exercisesSnapshot.forEach((doc) => {
+      batch.delete(doc.ref);
+    });
+
+    await batch.commit();
+
+    // Now delete the workout doc
+    await workoutRef.delete();
+
+    res.status(200).json({ message: 'Workout and all exercises deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting workout:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+
 module.exports = router;
