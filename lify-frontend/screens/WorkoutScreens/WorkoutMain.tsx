@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { getWorkouts } from '../../apiService'; // Adjust the path if necessary
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
+import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set
+import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
 
 interface Workout {
   id: string;
@@ -25,6 +28,11 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
+  const handleCreateRoutine = () => {
+    // Logic to create a new routine
+    console.log('Create new routine');
+  };
+
   useEffect(() => {
     fetchWorkouts();
   }, []);
@@ -43,16 +51,22 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
         <Icon name="leftsquareo" size={35} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.container}>
+        <View style={styles.buttonRow}>
+          <TouchableOpacity style={styles.createButton} onPress={handleCreateRoutine}>
+            <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
+            <Text style={styles.createButtonText}>New Routine</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.exploreButton} onPress={() => console.log('Explore')}>
+            <FontAwesome name="search" size={20} color="#FFFFFF" style={styles.icon} />
+            <Text style={styles.exploreButtonText}>Explore</Text>
+          </TouchableOpacity>
+        </View>
         {workouts.length > 0 ? (
           <FlatList
             data={workouts}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
-              <View style={styles.itemContainer}>
-                <Text style={styles.itemTitle}>{item.name}</Text>
-                <Text>Created At: {item.createdAt}</Text>
-                {/* Add more fields as needed */}
-              </View>
+              <WorkoutCard name={item.name} onPress={() => console.log(`Selected ${item.name}`)} />
             )}
           />
         ) : (
@@ -86,6 +100,43 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  createButton: {
+    backgroundColor: '#3D8E33',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+    flexDirection: 'row',
+  },
+  createButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginLeft: 5,
+  },
+  exploreButton: {
+    backgroundColor: '#3D8E33',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+  },
+  exploreButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginLeft: 5,
+  },
+  icon: {
+    marginRight: 5,
   },
   itemContainer: {
     padding: 15,

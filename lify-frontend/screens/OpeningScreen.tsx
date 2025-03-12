@@ -14,7 +14,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollView}>
         <Image
-          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/88a824f8-982f-49dc-9397-dcbd49f933d9" }}
+          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/554ac68d-eb86-457a-bdcb-531a1c9575ad" }}
           resizeMode={"contain"}
           style={styles.image}
         />
