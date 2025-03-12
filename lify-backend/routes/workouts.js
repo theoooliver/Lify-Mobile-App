@@ -79,7 +79,7 @@ router.get('/', async (req, res) => {
     }
   });
   
-// acessing each workout uniquely:
+// acessing each workout uniquely: a
 router.get('/:workoutId', async (req, res) => {
   try {
     const { workoutId } = req.params;
