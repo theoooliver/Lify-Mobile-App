@@ -123,7 +123,7 @@ router.get('/:workoutId', async (req, res) => {
   }
 });
 
-// UPDATE SECION
+// UPDATE SECTION
 router.post('/:workoutId/exercises', async (req, res) => {
   try {
     const uid = req.user.uid;
