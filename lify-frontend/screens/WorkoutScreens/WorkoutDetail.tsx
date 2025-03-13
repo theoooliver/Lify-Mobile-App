@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
-import { getWorkout } from '../../apiService'; // Adjust the path if necessary
+import { getWorkout, getExercises } from '../../apiService'; // Adjust the path if necessary
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 
 interface Exercise {
@@ -14,13 +14,30 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const { workoutId } = route.params;
   const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exerciseMap, setExerciseMap] = useState<{ [key: string]: string }>({});
 
   const fetchWorkout = async () => {
     try {
       console.log('Fetching workout with ID:', workoutId); // Debug log
       const data = await getWorkout(workoutId);
       console.log('Fetched workout data:', data); // Debug log
-      setWorkout(data);
+
+      // Fetch all exercises to map exercise IDs to names
+      const exercises = await getExercises();
+      const exerciseMap = exercises.reduce((map: { [key: string]: string }, exercise: { id: string, name: string }) => {
+        map[exercise.id] = exercise.name;
+        return map;
+      }, {});
+
+      setExerciseMap(exerciseMap);
+
+      // Map exercise IDs to names
+      const exercisesWithNames = data.exercises.map((exercise: Exercise) => ({
+        ...exercise,
+        name: exerciseMap[exercise.exerciseId] || exercise.exerciseId,
+      }));
+
+      setWorkout({ ...data, exercises: exercisesWithNames });
     } catch (error) {
       console.error('Error fetching workout details:', error);
     } finally {
@@ -70,7 +87,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
             <View style={styles.exerciseItem}>
-              <Text style={styles.exerciseText}>{item.exerciseId}</Text>
+              <Text style={styles.exerciseText}>{item.name}</Text>
             </View>
           )}
           ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>} // Handle empty list
