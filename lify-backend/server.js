@@ -32,7 +32,7 @@ app.use('/api/seed-exercises', seedRoutes);
 
 // Public routes: Exercises
 app.use('/api/exercises', exercisesRouter);
-app.use('/api/diet', dietRouter);
+app.use('/api/diet', verifyToken, dietRouter);
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);
