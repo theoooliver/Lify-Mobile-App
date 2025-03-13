@@ -8,14 +8,17 @@ export const setAuthToken = (token: string) => {
   console.log('Auth token set:', authToken);
 };
 
+const getAuthToken = async () => {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('User not authenticated');
+  }
+  return authToken || await user.getIdToken();
+};
+
 export const getWorkouts = async () => {
   try {
-    const user = auth.currentUser;
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
-    const token = authToken || await user.getIdToken();
+    const token = await getAuthToken();
     console.log('Fetching workouts with token:', token);
     const response = await axios.get('https://lify-app-production.up.railway.app/api/workouts', {
       headers: {
@@ -26,6 +29,80 @@ export const getWorkouts = async () => {
     return response.data;
   } catch (error) {
     console.error('Error fetching workouts:', error);
+    throw error;
+  }
+};
+
+export const getExercises = async () => {
+  try {
+    const token = await getAuthToken();
+    console.log('Fetching exercises with token:', token);
+    const response = await axios.get('https://lify-app-production.up.railway.app/api/exercises', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching exercises:', error);
+    throw error;
+  }
+};
+
+export const createWorkout = async (workout: { name: string; exercises: string[] }) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Creating workout with token:', token);
+    console.log('Request payload:', workout);
+    const response = await axios.post('https://lify-app-production.up.railway.app/api/workouts', workout, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    console.log('Response:', response.data);
+    return response.data;
+  } catch (error) {
+    const axiosError = error as any;
+    if (axiosError.response) {
+      console.error('Error response data:', axiosError.response.data);
+      console.error('Error response status:', axiosError.response.status);
+      console.error('Error response headers:', axiosError.response.headers);
+    } else {
+      console.error('Error message:', axiosError.message);
+    }
+    throw error;
+  }
+};
+
+export const deleteWorkout = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Deleting workout with token:', token);
+    await axios.delete(`https://lify-app-production.up.railway.app/api/workouts/${workoutId}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch (error) {
+    console.error('Error deleting workout:', error);
+    throw error;
+  }
+};
+
+export const getWorkout = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Fetching workout details with token:', token);
+    const response = await axios.get(`https://lify-app-production.up.railway.app/api/workouts/${workoutId}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching workout details:', error);
     throw error;
   }
 };
