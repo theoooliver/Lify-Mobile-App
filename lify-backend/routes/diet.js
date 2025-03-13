@@ -3,6 +3,7 @@
 const express = require('express');
 const axios = require('axios');
 const router = express.Router();
+const firestore = admin.firestore(); // This initializes Firestore for use
 
 // GET for recipes only
 router.get('/recipes', async (req, res) => {
