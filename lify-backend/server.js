@@ -11,6 +11,7 @@ const workoutsRouter = require('./routes/workouts');
 const exercisesRouter = require('./routes/exercises');
 const authRoutes = require('./routes/auth'); 
 const seedRoutes = require('./routes/seed');
+const dietRouter = require('./routes/diet');
 
 // Import verifyToken middleware from the new file
 const verifyToken = require('./middleware/verifyToken');
@@ -31,6 +32,7 @@ app.use('/api/seed-exercises', seedRoutes);
 
 // Public routes: Exercises
 app.use('/api/exercises', exercisesRouter);
+app.use('/api/diet', dietRouter);
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);
