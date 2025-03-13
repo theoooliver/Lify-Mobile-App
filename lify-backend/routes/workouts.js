@@ -2,61 +2,50 @@ const express = require('express');
 const router = express.Router();
 const admin = require('../config/firebase'); // Ensure correct path
 
-router.post('/', async (req, res) => {
-  const { name, exercises } = req.body;  // exercises is an array of exercise objects
-  const uid = req.user.uid; // Assumed to be set by your verifyToken middleware
-
+// PUT /api/workouts/:workoutId - Update workout header and/or exercises
+router.put('/:workoutId', async (req, res) => {
   try {
-    // Validate each exercise by checking if it exists in the pre-populated exercises collection.
-    const exerciseChecks = exercises.map(exercise => {
-      console.log(`Checking exercise with id: "${exercise.exerciseId}"`);
-      return admin.firestore().collection('exercises-prepopulated').doc(exercise.exerciseId).get();
-    });
+    const uid = req.user.uid;
+    const { workoutId } = req.params;
+    const { name, exercises } = req.body; // 'exercises' can be an array of exercise objects with an 'id' property
 
-    const exerciseDocs = await Promise.all(exerciseChecks);
-
-    // Loop through the results to verify that each exercise exists
-    for (let index = 0; index < exerciseDocs.length; index++) {
-      if (!exerciseDocs[index].exists) {
-        console.error(`Exercise with id "${exercises[index].exerciseId}" does not exist.`);
-        return res.status(400).json({ 
-          error: `Exercise with id "${exercises[index].exerciseId}" does not exist. Please choose a valid exercise.` 
-        });
-      } else {
-        console.log(`Exercise "${exercises[index].exerciseId}" exists.`);
-      }
-    }
-
-    // All exercises are valid; now create the workout document.
-    const workoutData = {
-      name,
-      createdAt: new Date().toISOString()
-    };
-
-    const workoutDocRef = await admin
-      .firestore()
+    // Get reference to the workout document
+    const workoutRef = admin.firestore()
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .add(workoutData);
+      .doc(workoutId);
 
-    // Create a subcollection for exercises within the workout document.
-    const exercisesCollectionRef = workoutDocRef.collection('exercises');
-    const batch = admin.firestore().batch();
+    // Update the workout header if a new name is provided
+    if (name) {
+      await workoutRef.set({ name }, { merge: true });
+    }
 
-    exercises.forEach(exercise => {
-      const exerciseDocRef = exercisesCollectionRef.doc(); // Auto-generated ID
-      batch.set(exerciseDocRef, exercise);
-    });
+    // Update exercises if provided
+    if (exercises && Array.isArray(exercises)) {
+      const batch = admin.firestore().batch();
+      exercises.forEach(exercise => {
+        // Make sure each exercise has an 'id' corresponding to its document in the subcollection.
+        if (!exercise.id) return; // Skip items without an id
 
-    await batch.commit();
+        const exerciseDocRef = workoutRef
+          .collection('exercises')
+          .doc(exercise.id);
 
-    res.status(201).json({ workoutId: workoutDocRef.id, createdAt: workoutData.createdAt});
+        // Remove the 'id' property before merging (if necessary)
+        const { id, ...updateData } = exercise;
+        batch.set(exerciseDocRef, updateData, { merge: true });
+      });
+      await batch.commit();
+    }
+
+    res.status(200).json({ message: 'Workout updated successfully.' });
   } catch (error) {
-    console.error("Error creating workout:", error);
+    console.error("Error updating workout:", error);
     res.status(500).json({ error: error.message });
   }
 });
+
 
 
 // routes/workouts.js
