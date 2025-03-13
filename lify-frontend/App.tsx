@@ -11,8 +11,9 @@ import WorkoutMain from './screens/WorkoutScreens/WorkoutMain';
 import WorkoutDetail from './screens/WorkoutScreens/WorkoutDetail';
 import DietMain from './screens/DietScreens/DietMain';
 import RunningMain from './screens/RunningScreens/RunningMain';
+import CalorieCalculator from './screens/DietScreens/DietCalorieCalculator';
+import DietMeals from './screens/DietScreens/DietMeals';
 import ProfileScreen from './screens/ProfileScreen';
-
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -45,6 +46,8 @@ export default function App() {
         <Stack.Screen name="WorkoutDetail" component={WorkoutDetail} />
         <Stack.Screen name="DietMain" component={DietMain} />
         <Stack.Screen name="RunningMain" component={RunningMain} />
+        <Stack.Screen name="CalorieCalculator" component={CalorieCalculator} />
+        <Stack.Screen name="DietMeals" component={DietMeals} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
       </Stack.Navigator>
     </NavigationContainer>
