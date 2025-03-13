@@ -2,6 +2,7 @@
 // link to access the food dashboard (just so I dont lose it) https://spoonacular.com/food-api/console#Dashboard
 const express = require('express');
 const axios = require('axios');
+const admin = require('../config/firebase');
 const router = express.Router();
 const firestore = admin.firestore(); // This initializes Firestore for use
 
