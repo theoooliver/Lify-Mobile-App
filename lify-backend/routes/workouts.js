@@ -2,50 +2,68 @@ const express = require('express');
 const router = express.Router();
 const admin = require('../config/firebase'); // Ensure correct path
 
-// PUT /api/workouts/:workoutId - Update workout header and/or exercises
-router.put('/:workoutId', async (req, res) => {
-  try {
-    const uid = req.user.uid;
-    const { workoutId } = req.params;
-    const { name, exercises } = req.body; // 'exercises' can be an array of exercise objects with an 'id' property
+// POST /api/workouts - Create a new workout
+router.post('/', async (req, res) => {
+  const { name, exercises } = req.body;  // exercises can be an array of strings or objects
+  const uid = req.user.uid; // Assumed to be set by your verifyToken middleware
 
-    // Get reference to the workout document
-    const workoutRef = admin.firestore()
+  try {
+    // Validate each exercise by checking if it exists in the pre-populated exercises collection.
+    const exerciseChecks = exercises.map(exercise => {
+      // Determine the exerciseId: if exercise is a string, use it directly; if object, use exercise.exerciseId.
+      const exerciseId = typeof exercise === 'string' ? exercise : exercise.exerciseId;
+      console.log(`Checking exercise with id: "${exerciseId}"`);
+      return admin.firestore().collection('exercises-prepopulated').doc(exerciseId).get();
+    });
+
+    const exerciseDocs = await Promise.all(exerciseChecks);
+
+    // Loop through the results to verify that each exercise exists
+    for (let index = 0; index < exerciseDocs.length; index++) {
+      const exerciseId = typeof exercises[index] === 'string' ? exercises[index] : exercises[index].exerciseId;
+      if (!exerciseDocs[index].exists) {
+        console.error(`Exercise with id "${exerciseId}" does not exist.`);
+        return res.status(400).json({ 
+          error: `Exercise with id "${exerciseId}" does not exist. Please choose a valid exercise.` 
+        });
+      } else {
+        console.log(`Exercise "${exerciseId}" exists.`);
+      }
+    }
+
+    // All exercises are valid; now create the workout document.
+    const workoutData = {
+      name,
+      createdAt: new Date().toISOString()
+    };
+
+    const workoutDocRef = await admin
+      .firestore()
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(workoutId);
+      .add(workoutData);
 
-    // Update the workout header if a new name is provided
-    if (name) {
-      await workoutRef.set({ name }, { merge: true });
-    }
+    // Create a subcollection for exercises within the workout document.
+    const exercisesCollectionRef = workoutDocRef.collection('exercises');
+    const batch = admin.firestore().batch();
 
-    // Update exercises if provided
-    if (exercises && Array.isArray(exercises)) {
-      const batch = admin.firestore().batch();
-      exercises.forEach(exercise => {
-        // Make sure each exercise has an 'id' corresponding to its document in the subcollection.
-        if (!exercise.id) return; // Skip items without an id
+    exercises.forEach(exercise => {
+      // Determine exerciseId and form exercise data accordingly.
+      const exerciseId = typeof exercise === 'string' ? exercise : exercise.exerciseId;
+      const exerciseData = typeof exercise === 'string' ? { exerciseId } : exercise;
+      const exerciseDocRef = exercisesCollectionRef.doc(); // Auto-generated ID
+      batch.set(exerciseDocRef, exerciseData);
+    });
 
-        const exerciseDocRef = workoutRef
-          .collection('exercises')
-          .doc(exercise.id);
+    await batch.commit();
 
-        // Remove the 'id' property before merging (if necessary)
-        const { id, ...updateData } = exercise;
-        batch.set(exerciseDocRef, updateData, { merge: true });
-      });
-      await batch.commit();
-    }
-
-    res.status(200).json({ message: 'Workout updated successfully.' });
+    res.status(201).json({ workoutId: workoutDocRef.id, createdAt: workoutData.createdAt });
   } catch (error) {
-    console.error("Error updating workout:", error);
+    console.error("Error creating workout:", error);
     res.status(500).json({ error: error.message });
   }
 });
-
 
 
 // routes/workouts.js
