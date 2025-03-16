@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getFirestore, doc, setDoc, collection, deleteDoc } = require('firebase-admin/firestore');
+const { getFirestore, doc, setDoc, collection, deleteDoc, writeBatch } = require('firebase-admin/firestore');
 const db = getFirestore();
 
 // Middleware to extract user ID from the request
@@ -16,9 +16,9 @@ const extractUserId = (req, res, next) => {
 // Apply the middleware to all routes
 router.use(extractUserId);
 
-// Create a new workout
+// Create a new workout and store exercises in a subcollection
 router.post('/', async (req, res) => {
-  const { name, exercises } = req.body;
+  const { name, exercises } = req.body; // exercises is an array
   const userId = req.userId;
 
   console.log('Request payload:', req.body);
@@ -28,17 +28,29 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    // Get a reference to the user's document
     const userDocRef = doc(db, 'users', userId);
-    const workoutRef = doc(collection(userDocRef, 'workouts'));
+    // Get a reference to the workouts collection for the user
+    const workoutsCollectionRef = collection(userDocRef, 'workouts');
+    // Create a new workout document with an auto-generated ID
+    const workoutRef = doc(workoutsCollectionRef);
     await setDoc(workoutRef, {
       name,
-      exercises,
       createdAt: new Date().toISOString(),
     });
 
-    console.log('Workout created:', { id: workoutRef.id, name, exercises });
+    // Now create a subcollection "exercises" under this workout document.
+    const exercisesCollectionRef = collection(workoutRef, 'exercises');
+    const batch = writeBatch(db);
+    for (const exercise of exercises) {
+      // Each exercise will be stored as a separate document in the "exercises" subcollection.
+      const exerciseDocRef = doc(exercisesCollectionRef);
+      batch.set(exerciseDocRef, exercise);
+    }
+    await batch.commit();
 
-    res.status(201).json({ id: workoutRef.id, name, exercises });
+    console.log('Workout created:', { id: workoutRef.id, name });
+    res.status(201).json({ id: workoutRef.id, name });
   } catch (error) {
     console.error('Error creating workout:', error);
     res.status(500).json({ error: 'Internal server error' });
