@@ -63,13 +63,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
         return;
       }
 
-      // Map valid exercise objects to their IDs (or names, depending on backend requirements)
-      const exerciseIds = selectedExerciseObjects.map((exercise) => exercise.id);
-
-      // Send exercise IDs to the backend
+      // Send full exercise objects to the backend
       const newWorkout = await createWorkout({
         name: newRoutineName,
-        exercises: exerciseIds, // Send only IDs or names
+        exercises: selectedExerciseObjects, // Send full exercise objects
       });
 
       setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]);
@@ -78,6 +75,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       setSelectedExercises([]);
     } catch (error) {
       console.error('Error creating routine:', error);
+      Alert.alert('Error', 'Failed to create routine. Please try again.');
     }
   };
 

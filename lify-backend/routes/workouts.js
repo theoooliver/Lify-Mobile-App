@@ -17,33 +17,40 @@ const extractUserId = (req, res, next) => {
 router.use(extractUserId);
 
 // Create a new workout and store exercises in a subcollection
-// Create a new workout and store exercises in a subcollection
 router.post('/', async (req, res) => {
-  const { name, exercises } = req.body; // exercises is an array
+  const { name, exercises } = req.body; // exercises is an array of objects
   const userId = req.userId;
 
   console.log('Request payload:', req.body);
 
-  if (!name || !exercises) {
+  if (!name || !Array.isArray(exercises) || exercises.length === 0) {
     return res.status(400).json({ error: 'Name and exercises are required' });
   }
 
   try {
-    const userDocRef = doc(db, 'users', userId);
-    const workoutsCollectionRef = collection(userDocRef, 'workouts');
-    const workoutRef = doc(workoutsCollectionRef); // Auto-generated ID
+    // Get a reference to the user's workouts collection
+    const workoutsCollectionRef = db.collection('users').doc(userId).collection('workouts');
+    const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
 
     // Prepare the workout data
     const workoutData = {
       name,
-      exercises, // Make sure this is a plain array of primitives/objects
       createdAt: new Date().toISOString(),
     };
 
-    // Convert to a plain object using JSON.stringify/parse
-    const plainWorkoutData = JSON.parse(JSON.stringify(workoutData));
+    // Save the workout document
+    await workoutRef.set(workoutData);
 
-    await setDoc(workoutRef, plainWorkoutData);
+    // Save exercises as subcollection
+    const exercisesCollectionRef = workoutRef.collection('exercises');
+    const batch = db.batch();
+
+    exercises.forEach((exercise) => {
+      const exerciseRef = exercisesCollectionRef.doc(); // Auto-generate exercise ID
+      batch.set(exerciseRef, exercise); // Add exercise to batch
+    });
+
+    await batch.commit();
 
     console.log('Workout created:', { id: workoutRef.id, name, exercises });
     res.status(201).json({ id: workoutRef.id, name, exercises });
