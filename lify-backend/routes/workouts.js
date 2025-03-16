@@ -29,22 +29,22 @@ router.post('/', async (req, res) => {
 
   try {
     // Get a reference to the user's document
-    const userDocRef = doc(db, 'users', userId);
+    const userDocRef = db.collection('users').doc(userId);
     // Get a reference to the workouts collection for the user
-    const workoutsCollectionRef = collection(userDocRef, 'workouts');
+    const workoutsCollectionRef = userDocRef.collection('workouts');
     // Create a new workout document with an auto-generated ID
-    const workoutRef = doc(workoutsCollectionRef);
-    await setDoc(workoutRef, {
+    const workoutRef = workoutsCollectionRef.doc();
+    await workoutRef.set({
       name,
       createdAt: new Date().toISOString(),
     });
 
     // Now create a subcollection "exercises" under this workout document.
-    const exercisesCollectionRef = collection(workoutRef, 'exercises');
-    const batch = writeBatch(db);
+    const exercisesCollectionRef = workoutRef.collection('exercises');
+    const batch = db.batch();
     for (const exercise of exercises) {
       // Each exercise will be stored as a separate document in the "exercises" subcollection.
-      const exerciseDocRef = doc(exercisesCollectionRef);
+      const exerciseDocRef = exercisesCollectionRef.doc();
       batch.set(exerciseDocRef, exercise);
     }
     await batch.commit();
