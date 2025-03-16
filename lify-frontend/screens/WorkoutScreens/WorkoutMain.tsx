@@ -52,14 +52,32 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   const handleCreateRoutine = async () => {
     try {
-      const newWorkout = await createWorkout({ name: newRoutineName, exercises: selectedExercises });
+      // Map selected exercise IDs to their full objects
+      const selectedExerciseObjects = selectedExercises
+        .map((exerciseId) => exercises.find((exercise) => exercise.id === exerciseId))
+        .filter((exercise): exercise is Exercise => !!exercise); // Filter out undefined values
+
+      // Ensure all selected exercises are valid
+      if (selectedExerciseObjects.length !== selectedExercises.length) {
+        Alert.alert('Error', 'One or more selected exercises are invalid.');
+        return;
+      }
+
+      // Map valid exercise objects to their IDs (or names, depending on backend requirements)
+      const exerciseIds = selectedExerciseObjects.map((exercise) => exercise.id);
+
+      // Send exercise IDs to the backend
+      const newWorkout = await createWorkout({
+        name: newRoutineName,
+        exercises: exerciseIds, // Send only IDs or names
+      });
+
       setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]);
       setModalVisible(false);
       setNewRoutineName('');
       setSelectedExercises([]);
     } catch (error) {
       console.error('Error creating routine:', error);
-      Alert.alert('Error', 'Failed to create routine. Please try again.');
     }
   };
 

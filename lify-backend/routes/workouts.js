@@ -17,6 +17,7 @@ const extractUserId = (req, res, next) => {
 router.use(extractUserId);
 
 // Create a new workout and store exercises in a subcollection
+// Create a new workout and store exercises in a subcollection
 router.post('/', async (req, res) => {
   const { name, exercises } = req.body; // exercises is an array
   const userId = req.userId;
@@ -28,29 +29,24 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Get a reference to the user's document
-    const userDocRef = db.collection('users').doc(userId);
-    // Get a reference to the workouts collection for the user
-    const workoutsCollectionRef = userDocRef.collection('workouts');
-    // Create a new workout document with an auto-generated ID
-    const workoutRef = workoutsCollectionRef.doc();
-    await workoutRef.set({
+    const userDocRef = doc(db, 'users', userId);
+    const workoutsCollectionRef = collection(userDocRef, 'workouts');
+    const workoutRef = doc(workoutsCollectionRef); // Auto-generated ID
+
+    // Prepare the workout data
+    const workoutData = {
       name,
+      exercises, // Make sure this is a plain array of primitives/objects
       createdAt: new Date().toISOString(),
-    });
+    };
 
-    // Now create a subcollection "exercises" under this workout document.
-    const exercisesCollectionRef = workoutRef.collection('exercises');
-    const batch = db.batch();
-    for (const exercise of exercises) {
-      // Each exercise will be stored as a separate document in the "exercises" subcollection.
-      const exerciseDocRef = exercisesCollectionRef.doc();
-      batch.set(exerciseDocRef, exercise);
-    }
-    await batch.commit();
+    // Convert to a plain object using JSON.stringify/parse
+    const plainWorkoutData = JSON.parse(JSON.stringify(workoutData));
 
-    console.log('Workout created:', { id: workoutRef.id, name });
-    res.status(201).json({ id: workoutRef.id, name });
+    await setDoc(workoutRef, plainWorkoutData);
+
+    console.log('Workout created:', { id: workoutRef.id, name, exercises });
+    res.status(201).json({ id: workoutRef.id, name, exercises });
   } catch (error) {
     console.error('Error creating workout:', error);
     res.status(500).json({ error: 'Internal server error' });
