@@ -36,11 +36,12 @@ function ProfileScreen({ navigation }: { navigation: any }) {
   }, [user]);
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${month}/${day}/${year}`;
+    if (!dateString) return 'Invalid Date'; // Handle empty or undefined date strings
+    const date = new Date(dateString); // Create a Date object from the date string
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0'); // Get the month and pad to two digits
+    const day = String(date.getUTCDate()).padStart(2, '0'); // Get the day and pad to two digits
+    const year = date.getUTCFullYear(); // Get the full year
+    return `${month}/${day}/${year}`; // Return the date in MM/DD/YYYY format
   };
 
   const handleLogout = async () => {
