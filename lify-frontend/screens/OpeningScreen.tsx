@@ -14,7 +14,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollView}>
         <Image
-          source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/554ac68d-eb86-457a-bdcb-531a1c9575ad" }}
+          source={require('../assets/images/whitelify_logo.png')}
           resizeMode={"contain"}
           style={styles.image}
         />

@@ -6,13 +6,11 @@ import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign 
 interface Exercise {
   id: string;
   name: string;
-  exerciseId: string; // Add exerciseId field
-  // Add more fields as needed
 }
 
 const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) => {
   const { workoutId } = route.params;
-  const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
+  const [workout, setWorkout] = useState<{ name: string, exercises: string[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [exerciseMap, setExerciseMap] = useState<{ [key: string]: string }>({});
 
@@ -22,22 +20,16 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       const data = await getWorkout(workoutId);
       console.log('Fetched workout data:', data); // Debug log
 
-      // Fetch all exercises to map exercise IDs to names
+      // Fetch all exercises to map exercise IDs to exercise names
       const exercises = await getExercises();
-      const exerciseMap = exercises.reduce((map: { [key: string]: string }, exercise: { id: string, name: string }) => {
+      const exerciseMap = exercises.reduce((map: { [key: string]: string }, exercise: Exercise) => {
         map[exercise.id] = exercise.name;
         return map;
       }, {});
 
       setExerciseMap(exerciseMap);
 
-      // Map exercise IDs to names
-      const exercisesWithNames = data.exercises.map((exercise: Exercise) => ({
-        ...exercise,
-        name: exerciseMap[exercise.exerciseId] || exercise.exerciseId,
-      }));
-
-      setWorkout({ ...data, exercises: exercisesWithNames });
+      setWorkout(data);
     } catch (error) {
       console.error('Error fetching workout details:', error);
     } finally {
@@ -74,6 +66,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   }
 
   console.log('Workout exercises:', workout.exercises); // Debug log
+  console.log('Exercise map:', exerciseMap); // Debug log
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -83,11 +76,11 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       <View style={styles.container}>
         <Text style={styles.title}>{workout.name}</Text>
         <FlatList
-          data={workout.exercises}
-          keyExtractor={(item) => item.id}
+          data={workout.exercises.map((exerciseId) => exerciseMap[exerciseId]).filter((name) => name !== undefined)}
+          keyExtractor={(item, index) => index.toString()}
           renderItem={({ item }) => (
             <View style={styles.exerciseItem}>
-              <Text style={styles.exerciseText}>{item.name}</Text>
+              <Text style={styles.exerciseText}>{item}</Text>
             </View>
           )}
           ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>} // Handle empty list

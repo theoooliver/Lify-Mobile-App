@@ -43,7 +43,7 @@ function MainScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('WorkoutMain')}
           >
             <Image
-              source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/f6682259-c51d-44f7-a635-3afa6ed5fc3d" }}
+              source={require('../assets/images/workout.png')}
               resizeMode="contain"
               style={styles.image}
             />
@@ -54,7 +54,7 @@ function MainScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('DietMain')}
           >
             <Image
-              source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/7396fb24-acdf-4b03-81e8-6d55cad6582e" }}
+              source={require('../assets/images/diet.png')}
               resizeMode="contain"
               style={styles.image}
             />
@@ -65,7 +65,7 @@ function MainScreen({ navigation }: { navigation: any }) {
             onPress={() => navigation.navigate('RunningMain')}
           >
             <Image
-              source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/ad2569f3-d8e7-4615-9c0e-6ab695063d2a" }}
+              source={require('../assets/images/running.png')}
               resizeMode="contain"
               style={styles.image}
             />

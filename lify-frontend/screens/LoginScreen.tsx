@@ -42,7 +42,7 @@ function LoginScreen({ navigation }: { navigation: any }) {
       <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <View style={styles.container}>
           <Image
-            source={{ uri: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/5a711d0f-2b07-4b02-86fd-b36d3d5c1174" }}
+            source={require('../assets/images/greenlify_logo.png')}
             resizeMode={"contain"}
             style={styles.image}
           />
