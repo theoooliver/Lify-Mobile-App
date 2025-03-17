@@ -6,13 +6,14 @@ import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign 
 interface Exercise {
   id: string;
   name: string;
+  exerciseId: string; // Add exerciseId field
+  // Add more fields as needed
 }
 
 const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) => {
   const { workoutId } = route.params;
-  const [workout, setWorkout] = useState<{ name: string, exercises: string[] } | null>(null);
+  const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [exerciseMap, setExerciseMap] = useState<{ [key: string]: string }>({});
 
   const fetchWorkout = async () => {
     try {
@@ -20,15 +21,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       const data = await getWorkout(workoutId);
       console.log('Fetched workout data:', data); // Debug log
 
-      // Fetch all exercises to map exercise IDs to exercise names
-      const exercises = await getExercises();
-      const exerciseMap = exercises.reduce((map: { [key: string]: string }, exercise: Exercise) => {
-        map[exercise.id] = exercise.name;
-        return map;
-      }, {});
-
-      setExerciseMap(exerciseMap);
-
+      // Directly use the exercises from the backend without remapping
       setWorkout(data);
     } catch (error) {
       console.error('Error fetching workout details:', error);
@@ -66,7 +59,6 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   }
 
   console.log('Workout exercises:', workout.exercises); // Debug log
-  console.log('Exercise map:', exerciseMap); // Debug log
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -76,11 +68,13 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       <View style={styles.container}>
         <Text style={styles.title}>{workout.name}</Text>
         <FlatList
-          data={workout.exercises.map((exerciseId) => exerciseMap[exerciseId]).filter((name) => name !== undefined)}
-          keyExtractor={(item, index) => index.toString()}
+          data={workout.exercises}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
             <View style={styles.exerciseItem}>
-              <Text style={styles.exerciseText}>{item}</Text>
+              <Text style={styles.exerciseText}>
+                {item.name} {/* Directly display the name from the backend */}
+              </Text>
             </View>
           )}
           ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>} // Handle empty list
