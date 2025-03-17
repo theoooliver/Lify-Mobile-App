@@ -50,7 +50,7 @@ export const getExercises = async () => {
   }
 };
 
-export const createWorkout = async (workout: { name: string; exercises: string[] }) => {
+export const createWorkout = async (workout: { name: string; exercises: { id: string; name: string }[] }) => {
   try {
     const token = await getAuthToken();
     console.log('Creating workout with token:', token);

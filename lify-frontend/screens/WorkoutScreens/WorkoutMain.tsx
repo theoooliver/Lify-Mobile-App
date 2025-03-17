@@ -66,7 +66,6 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       // Send full exercise objects to the backend
       const newWorkout = await createWorkout({
         name: newRoutineName,
-        //i dont know why this is red, but it is working so far.
         exercises: selectedExerciseObjects, // Send full exercise objects
       });
 
