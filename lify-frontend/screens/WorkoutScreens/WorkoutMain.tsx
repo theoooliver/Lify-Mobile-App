@@ -69,10 +69,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
         exercises: selectedExerciseObjects, // Send full exercise objects
       });
 
-      // Update the workouts state with a new reference
       setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]);
-
-      // Reset modal and form state
       setModalVisible(false);
       setNewRoutineName('');
       setSelectedExercises([]);
@@ -227,9 +224,12 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   container: {
-    flex: 1, // Allow the container to take up the full available space
+    flex: 1,
     padding: 20,
     backgroundColor: '#fff',
+    position: 'absolute',
+    top: 150,
+    width: '100%',
   },
   loadingContainer: {
     flex: 1,
