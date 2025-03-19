@@ -39,7 +39,6 @@ function LoginScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollViewContent}>
         <View style={styles.container}>
           <Image
             source={require('../assets/images/greenlify_logo.png')}
@@ -70,8 +69,7 @@ function LoginScreen({ navigation }: { navigation: any }) {
           <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
             <Text style={styles.linkText}>Sign Up</Text>
           </TouchableOpacity>
-        </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -81,7 +79,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
-  scrollViewContent: {
+  ViewContent: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
@@ -91,6 +89,8 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     width: '100%',
+    justifyContent: 'center', // Center content vertically
+    flex: 1, // Ensure the container takes up the full height
   },
   image: {
     height: 340,

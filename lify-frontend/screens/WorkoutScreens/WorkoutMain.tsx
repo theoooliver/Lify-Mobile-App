@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert } from 'react-native';
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
 import { getWorkouts, getExercises, createWorkout, deleteWorkout } from '../../apiService'; // Adjust the path if necessary
 import { auth } from '../../firebaseConfig'; // Import Firebase auth
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
@@ -153,6 +153,11 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 )}
               />
             )}
+            scrollEnabled={true}
+            contentContainerStyle={{
+              flexGrow: 1,
+              ...(Platform.OS === 'web' ? { overflowY: 'scroll' } : {}),
+            }}
           />
         ) : (
           <Text style={styles.noWorkoutsText}>No workouts found.</Text>
