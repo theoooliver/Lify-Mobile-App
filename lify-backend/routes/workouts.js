@@ -233,7 +233,7 @@ router.get('/search', async (req, res) => {
 });
 
 // search for exercises:
-router.get('/:workoutId/exercises/search', async (req, res) => {
+router.get(/exercises/search', async (req, res) => {
   try {
     const { workoutId } = req.params;
     const { query, muscleGroup } = req.query; // Include muscleGroup as an optional query parameter
