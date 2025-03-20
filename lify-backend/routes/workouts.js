@@ -236,14 +236,14 @@ router.get('/search', async (req, res) => {
 router.get('/:workoutId/exercises/search', async (req, res) => {
   try {
     const { workoutId } = req.params;
-    const { query } = req.query;
+    const { query, muscleGroup } = req.query; // Include muscleGroup as an optional query parameter
     const uid = req.userId;
 
     if (!query || typeof query !== 'string') {
       return res.status(400).json({ error: 'Invalid or missing "query" parameter' });
     }
 
-    const snapshot = await db
+    let exercisesQuery = db
       .collection('users')
       .doc(uid)
       .collection('workouts')
@@ -251,8 +251,14 @@ router.get('/:workoutId/exercises/search', async (req, res) => {
       .collection('exercises')
       .where('name', '>=', query)
       .where('name', '<=', query + '\uf8ff')
-      .orderBy('name')
-      .get();
+      .orderBy('name');
+
+    // Apply muscleGroup filter if provided
+    if (muscleGroup && typeof muscleGroup === 'string') {
+      exercisesQuery = exercisesQuery.where('muscleGroup', '==', muscleGroup);
+    }
+
+    const snapshot = await exercisesQuery.get();
 
     const exercises = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
 
