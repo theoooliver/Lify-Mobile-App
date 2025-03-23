@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const admin = require('../config/firebase');
+const { getFirestore, doc, setDoc, collection, deleteDoc, writeBatch } = require('firebase-admin/firestore');
+const db = getFirestore();
 
 router.get('/', async (req, res) => {
     try {
