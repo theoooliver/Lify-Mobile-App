@@ -235,7 +235,6 @@ router.get('/search', async (req, res) => {
 // search for exercises:
 router.get('/exercises/search', async (req, res) => {
   try {
-    const { workoutId } = req.params;
     const { query, muscleGroup } = req.query; // Include muscleGroup as an optional query parameter
     const uid = req.userId;
 
@@ -246,9 +245,7 @@ router.get('/exercises/search', async (req, res) => {
     let exercisesQuery = db
       .collection('users')
       .doc(uid)
-      .collection('workouts')
-      .doc(workoutId)
-      .collection('exercises')
+      .collectionGroup('exercises') // Use collectionGroup to search across all workouts
       .where('name', '>=', query)
       .where('name', '<=', query + '\uf8ff')
       .orderBy('name');
