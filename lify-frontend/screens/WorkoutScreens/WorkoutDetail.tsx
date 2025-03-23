@@ -15,6 +15,7 @@ interface Exercise {
   name: string;
   sets: number; // Updated to store the chosen number of sets
   reps: number; // Updated to store the chosen number of reps
+  weight?: number; // Optional property to store the weight
 }
 
 const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) => {
@@ -79,10 +80,16 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           renderItem={({ item }) => (
             <View style={styles.exerciseItem}>
               <Text style={styles.exerciseText}>{item.name}</Text>
+              <View style={styles.columnTitles}>
+                <Text style={styles.columnTitleText}>Set</Text>
+                <Text style={styles.columnTitleText}>Weight</Text>
+                <Text style={styles.columnTitleText}>Reps</Text>
+              </View>
               {Array.from({ length: item.sets }).map((_, index) => (
-                <View key={index} style={styles.setItem}>
-                  <Text style={styles.setText}>{`Set: ${index + 1}`}</Text>
-                  <Text style={styles.setText}>{`Reps: ${item.reps}`}</Text>
+                <View key={index} style={styles.setRow}>
+                  <Text style={styles.setColumn}>{`${index + 1}`}</Text>
+                  <Text style={styles.setColumn}>{`${item.weight || '--'}`}</Text>
+                  <Text style={styles.setColumn}>{` ${item.reps}`}</Text>
                 </View>
               ))}
             </View>
@@ -140,18 +147,24 @@ const styles = StyleSheet.create({
   },
   exerciseText: {
     fontSize: 18,
-    color: '#3D8E33',
+    fontWeight: 'bold',
+    color: '#2E7D32', 
     padding: 5,
+    marginBottom: 10, // Added spacing below the exercise name
   },
-  setItem: {
+  setRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     padding: 10,
     marginTop: 5,
     backgroundColor: '#e8f5e9',
     borderRadius: 5,
   },
-  setText: {
+  setColumn: {
     fontSize: 16,
     color: '#3D8E33',
+    flex: 1,
+    textAlign: 'center',
   },
   startRoutineButton: {
     backgroundColor: '#3D8E33',
@@ -169,6 +182,19 @@ const styles = StyleSheet.create({
   },
   icon: {
     marginRight: 5,
+  },
+  columnTitles: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    marginBottom: 5,
+  },
+  columnTitleText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3D8E33',
+    flex: 1,
+    textAlign: 'center',
   },
 });
 
