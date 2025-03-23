@@ -232,39 +232,6 @@ router.get('/search', async (req, res) => {
   }
 });
 
-router.get('/exercises/search', async (req, res) => {
-  try {
-    const { query, muscleGroup } = req.query; // Get search query and optional muscleGroup
-    const uid = req.userId; // Ensure your middleware sets this
-
-    if (!query || typeof query !== 'string') {
-      return res.status(400).json({ error: 'Invalid or missing "query" parameter' });
-    }
-
-    // Convert the query to lowercase for case-insensitive search
-    const lowerQuery = query.toLowerCase();
-
-    // Use collectionGroup to search across all "exercises" subcollections
-    let exercisesQuery = db.collectionGroup('exercises')
-      .where('name_lowercase', '>=', lowerQuery)
-      .where('name_lowercase', '<=', lowerQuery + '\uf8ff')
-      .orderBy('name_lowercase');
-
-    // If muscleGroup filter is provided, add it to the query
-    if (muscleGroup && typeof muscleGroup === 'string') {
-      exercisesQuery = exercisesQuery.where('muscleGroup', '==', muscleGroup);
-    }
-
-    const snapshot = await exercisesQuery.get();
-    const exercises = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-
-    res.status(200).json(exercises);
-  } catch (error) {
-    console.error('Error searching exercises:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
 
 // Delete an exercise from a workout
 router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {

@@ -50,6 +50,29 @@ export const getExercises = async () => {
   }
 };
 
+export const searchExercises = async (query: string, muscleGroup?: string) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Searching exercises with token:', token);
+
+    const params = new URLSearchParams({ query });
+    if (muscleGroup) {
+      params.append('muscleGroup', muscleGroup);
+    }
+
+    const response = await axios.get(`https://lify-app-production.up.railway.app/api/exercises/search?${params.toString()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error('Error searching exercises:', error);
+    throw error;
+  }
+};
+
 export const createWorkout = async (workout: { name: string; exercises: { id: string; name: string }[] }) => {
   try {
     const token = await getAuthToken();
