@@ -17,23 +17,19 @@ router.get('/', async (req, res) => {
 router.get('/exercises/search', async (req, res) => {
   try {
     const { query, muscleGroup } = req.query; // Get search query and optional muscleGroup
-    const uid = req.userId; // Ensure your middleware sets this
 
-    // Validate the query parameter
-    if (!query || typeof query !== 'string') {
-      return res.status(400).json({ error: 'Invalid or missing "query" parameter' });
+    // Use Firestore's collection to search in the "exercises-prepopulated" collection
+    let exercisesQuery = db.collection('exercises-prepopulated');
+
+    // If a query is provided, filter by the document ID (lowercase name)
+    if (query && typeof query === 'string') {
+      const lowerQuery = query.toLowerCase();
+      exercisesQuery = exercisesQuery
+        .where(admin.firestore.FieldPath.documentId(), '>=', lowerQuery)
+        .where(admin.firestore.FieldPath.documentId(), '<=', lowerQuery + '\uf8ff');
     }
 
-    // Convert the query to lowercase for case-insensitive search
-    const lowerQuery = query.toLowerCase();
-
-    // Use Firestore's collectionGroup to search across all "exercises" subcollections
-    let exercisesQuery = db.collectionGroup('exercises')
-      .where('name_lowercase', '>=', lowerQuery)
-      .where('name_lowercase', '<=', lowerQuery + '\uf8ff')
-      .orderBy('name_lowercase');
-
-    // If muscleGroup filter is provided, add it to the query
+    // If muscleGroup is provided, filter by muscleGroup
     if (muscleGroup && typeof muscleGroup === 'string') {
       exercisesQuery = exercisesQuery.where('muscleGroup', '==', muscleGroup);
     }
