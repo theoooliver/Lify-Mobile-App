@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign 
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set
 import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
+import { useFocusEffect } from '@react-navigation/native'; // Import useFocusEffect
 
 interface Workout {
   id: string;
@@ -35,6 +36,12 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       setLoading(false);
     }
   };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchWorkouts(); // Fetch workouts whenever the screen is focused
+    }, [])
+  );
 
   const handleDeleteWorkout = async (workoutId: string) => {
     try {
@@ -104,11 +111,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 )}
               />
             )}
-            scrollEnabled={true}
-            contentContainerStyle={{
-              flexGrow: 1,
-              ...(Platform.OS === 'web' ? { overflowY: 'scroll' } : {}),
-            }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1 }}
+            style={{ flex: 1 }}
+            nestedScrollEnabled={true} // Enable nested scrolling for Android
           />
         ) : (
           <Text style={styles.noWorkoutsText}>No workouts found.</Text>
@@ -125,17 +131,15 @@ const styles = StyleSheet.create({
   },
   backButton: {
     position: 'absolute',
-    top: 70,
-    left: 30,
+    top: 80, 
+    left: 20, 
     zIndex: 1,
   },
   container: {
     flex: 1,
     padding: 20,
+    paddingTop: 80, 
     backgroundColor: '#fff',
-    position: 'absolute',
-    top: 150,
-    width: '100%',
   },
   loadingContainer: {
     flex: 1,

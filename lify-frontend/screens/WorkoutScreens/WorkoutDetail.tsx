@@ -87,6 +87,10 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
               ))}
             </View>
           )}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ flexGrow: 1 }}
+          style={{ flex: 1 }}
+          nestedScrollEnabled={true} // Enable nested scrolling for Android
           ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>}
         />
       </View>
@@ -101,17 +105,15 @@ const styles = StyleSheet.create({
   },
   backButton: {
     position: 'absolute',
-    top: 70,
-    left: 30,
+    top: 80, 
+    left: 20, 
     zIndex: 1,
   },
   container: {
     flex: 1,
     padding: 20,
+    paddingTop: 80, 
     backgroundColor: '#fff',
-    position: 'absolute',
-    top: 150,
-    width: '100%',
   },
   loadingContainer: {
     flex: 1,

@@ -8,12 +8,17 @@ interface Exercise {
   name: string;
 }
 
+interface SelectedExercise {
+  id: string;
+  name: string;
+  sets: string; // User-defined sets
+  reps: string; // User-defined reps
+}
+
 const WorkoutCreation = ({ navigation }: { navigation: any }) => {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [newRoutineName, setNewRoutineName] = useState('');
-  const [selectedExercises, setSelectedExercises] = useState<string[]>([]);
-  const [newRoutineSets, setNewRoutineSets] = useState('');
-  const [newRoutineReps, setNewRoutineReps] = useState('');
+  const [selectedExercises, setSelectedExercises] = useState<SelectedExercise[]>([]);
   const [exerciseDropdownVisible, setExerciseDropdownVisible] = useState(false);
 
   const fetchExercises = async () => {
@@ -27,19 +32,21 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
 
   const handleCreateRoutine = async () => {
     try {
-      const selectedExerciseObjects = selectedExercises
-        .map((exerciseId) => exercises.find((exercise) => exercise.id === exerciseId))
-        .filter((exercise): exercise is Exercise => !!exercise);
-
-      if (selectedExerciseObjects.length !== selectedExercises.length) {
-        Alert.alert('Error', 'One or more selected exercises are invalid.');
+      if (!newRoutineName.trim()) {
+        Alert.alert('Error', 'Please provide a routine name.');
         return;
       }
 
-      const exercisesWithSetsAndReps = selectedExerciseObjects.map((exercise) => ({
-        ...exercise,
-        sets: Number(newRoutineSets),
-        reps: Number(newRoutineReps),
+      if (selectedExercises.length === 0) {
+        Alert.alert('Error', 'Please select at least one exercise.');
+        return;
+      }
+
+      const exercisesWithSetsAndReps = selectedExercises.map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        sets: Number(exercise.sets),
+        reps: Number(exercise.reps),
       }));
 
       await createWorkout({
@@ -47,19 +54,31 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
         exercises: exercisesWithSetsAndReps,
       });
 
-      Alert.alert('Success', 'Workout created successfully!');
-      navigation.goBack();
+      navigation.navigate('WorkoutMain'); // Navigate back to WorkoutMain
     } catch (error) {
       console.error('Error creating routine:', error);
       Alert.alert('Error', 'Failed to create routine. Please try again.');
     }
   };
 
-  const handleSelectExercise = (exerciseId: string) => {
-    setSelectedExercises((prevSelected) =>
-      prevSelected.includes(exerciseId)
-        ? prevSelected.filter((id) => id !== exerciseId)
-        : [...prevSelected, exerciseId]
+  const handleSelectExercise = (exercise: Exercise) => {
+    const alreadySelected = selectedExercises.find((e) => e.id === exercise.id);
+
+    if (alreadySelected) {
+      setSelectedExercises((prev) => prev.filter((e) => e.id !== exercise.id));
+    } else {
+      setSelectedExercises((prev) => [
+        ...prev,
+        { id: exercise.id, name: exercise.name, sets: '', reps: '' },
+      ]);
+    }
+  };
+
+  const handleSetRepsAndSets = (id: string, field: 'sets' | 'reps', value: string) => {
+    setSelectedExercises((prev) =>
+      prev.map((exercise) =>
+        exercise.id === id ? { ...exercise, [field]: value } : exercise
+      )
     );
   };
 
@@ -81,22 +100,6 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
           placeholder="Routine Name"
           placeholderTextColor="#999"
         />
-        <TextInput
-          style={styles.input}
-          value={newRoutineSets}
-          onChangeText={setNewRoutineSets}
-          placeholder="Number of Sets"
-          placeholderTextColor="#999"
-          keyboardType="numeric"
-        />
-        <TextInput
-          style={styles.input}
-          value={newRoutineReps}
-          onChangeText={setNewRoutineReps}
-          placeholder="Number of Reps"
-          placeholderTextColor="#999"
-          keyboardType="numeric"
-        />
         <TouchableOpacity
           style={styles.dropdownButton}
           onPress={() => setExerciseDropdownVisible(!exerciseDropdownVisible)}
@@ -110,15 +113,38 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
                 key={item.id}
                 style={[
                   styles.exerciseItem,
-                  selectedExercises.includes(item.id) && styles.selectedExerciseItem,
+                  selectedExercises.some((e) => e.id === item.id) && styles.selectedExerciseItem,
                 ]}
-                onPress={() => handleSelectExercise(item.id)}
+                onPress={() => handleSelectExercise(item)}
               >
                 <Text style={styles.exerciseItemText}>{item.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
         )}
+        <ScrollView style={styles.selectedExercisesList}>
+          {selectedExercises.map((exercise) => (
+            <View key={exercise.id} style={styles.selectedExerciseContainer}>
+              <Text style={styles.selectedExerciseName}>{exercise.name}</Text>
+              <TextInput
+                style={styles.input}
+                value={exercise.sets}
+                onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'sets', value)}
+                placeholder="Number of Sets"
+                placeholderTextColor="#999"
+                keyboardType="numeric"
+              />
+              <TextInput
+                style={styles.input}
+                value={exercise.reps}
+                onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'reps', value)}
+                placeholder="Number of Reps"
+                placeholderTextColor="#999"
+                keyboardType="numeric"
+              />
+            </View>
+          ))}
+        </ScrollView>
         <View style={styles.buttonContainer}>
           <TouchableOpacity style={styles.createButton} onPress={handleCreateRoutine}>
             <Text style={styles.createButtonText}>Create</Text>
@@ -173,6 +199,17 @@ const styles = StyleSheet.create({
   },
   exerciseItemText: {
     fontSize: 16,
+  },
+  selectedExercisesList: {
+    marginVertical: 10,
+  },
+  selectedExerciseContainer: {
+    marginBottom: 15,
+  },
+  selectedExerciseName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 5,
   },
   buttonContainer: {
     marginTop: 20,
