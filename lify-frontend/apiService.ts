@@ -100,9 +100,44 @@ export const getWorkout = async (workoutId: string) => {
       },
     });
 
-    return response.data;
+    // Ensure the backend response includes all necessary data
+    return response.data; // Directly return the backend response
   } catch (error) {
     console.error('Error fetching workout details:', error);
+    throw error;
+  }
+};
+
+export const getReps = async (exerciseId: string) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Fetching reps for exercise with ID:', exerciseId);
+    const response = await axios.get(`https://lify-app-production.up.railway.app/api/exercises/${exerciseId}/reps`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data; // Return reps data from the backend
+  } catch (error) {
+    console.error('Error fetching reps:', error);
+    throw error;
+  }
+};
+
+export const getSets = async (exerciseId: string) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Fetching sets for exercise with ID:', exerciseId);
+    const response = await axios.get(`https://lify-app-production.up.railway.app/api/exercises/${exerciseId}/sets`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data; // Return sets data from the backend
+  } catch (error) {
+    console.error('Error fetching sets:', error);
     throw error;
   }
 };
