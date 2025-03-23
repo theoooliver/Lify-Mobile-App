@@ -232,33 +232,31 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// search for exercises:
 router.get('/exercises/search', async (req, res) => {
   try {
-    const { query, muscleGroup } = req.query; // Include muscleGroup as an optional query parameter
-    const uid = req.userId;
-
+    const { query, muscleGroup } = req.query;
+    const uid = req.userId; // assuming your middleware sets this
+  
     if (!query || typeof query !== 'string') {
       return res.status(400).json({ error: 'Invalid or missing "query" parameter' });
     }
-
+  
+    // Start the collectionGroup query from the Firestore instance
     let exercisesQuery = db
-      .collection('users')
-      .doc(uid)
-      .collectionGroup('exercises') // Use collectionGroup to search across all workouts
+      .collectionGroup('exercises')
+      // Filter to only include exercises that belong to the current user:
+      .where('ownerId', '==', uid)
       .where('name', '>=', query)
       .where('name', '<=', query + '\uf8ff')
       .orderBy('name');
-
-    // Apply muscleGroup filter if provided
+  
     if (muscleGroup && typeof muscleGroup === 'string') {
       exercisesQuery = exercisesQuery.where('muscleGroup', '==', muscleGroup);
     }
-
+  
     const snapshot = await exercisesQuery.get();
-
     const exercises = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-
+  
     res.status(200).json(exercises);
   } catch (error) {
     console.error('Error searching exercises:', error);
