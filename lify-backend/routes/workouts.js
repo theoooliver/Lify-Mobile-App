@@ -245,10 +245,9 @@ router.get('/exercises/search', async (req, res) => {
     let exercisesQuery = db
       .collectionGroup('exercises')
       // Filter to only include exercises that belong to the current user:
-      .where('ownerId', '==', uid)
-      .where('name', '>=', query)
-      .where('name', '<=', query + '\uf8ff')
-      .orderBy('name');
+      .where('name_lowercase', '>=', lowerQuery)
+      .where('name_lowercase', '<=', lowerQuery + '\uf8ff')
+      .orderBy('name_lowercase');
   
     if (muscleGroup && typeof muscleGroup === 'string') {
       exercisesQuery = exercisesQuery.where('muscleGroup', '==', muscleGroup);
