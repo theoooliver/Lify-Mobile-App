@@ -1,12 +1,12 @@
 // routes/auth.js
 const express = require('express');
 const router = express.Router();
-const admin = require('../config/firebase');
+const admin = require('../../config/firebase');
 const firestore = admin.firestore();
 
 
 // Import verifyToken if you need to protect any auth routes, e.g., update profile
-const verifyToken = require('../middleware/verifyToken');
+const verifyToken = require('../../middleware/verifyToken');
 
 // POST /register - Register a new user
 router.post('/register', async (req, res) => {
