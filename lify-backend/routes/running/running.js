@@ -97,7 +97,7 @@ router.get('/route', async (req, res) => {
       const coordinates = `${startLng},${startLat};${midLng},${midLat};${startLng},${startLat}`;
   
       // use token in .env later
-      const mapboxToken = pk.eyJ1IjoibGVvYnp0IiwiYSI6ImNtOG5rNTk5ajAxangycnB3YnMzMG5uZHgifQ.Chp8HC_LgkHVTgqjLjuTkA;
+      const mapboxToken = "pk.eyJ1IjoibGVvYnp0IiwiYSI6ImNtOG5rNTk5ajAxangycnB3YnMzMG5uZHgifQ.Chp8HC_LgkHVTgqjLjuTkA";
       if (!mapboxToken) {
         return res.status(500).json({ error: 'Mapbox API token not configured' });
       }
