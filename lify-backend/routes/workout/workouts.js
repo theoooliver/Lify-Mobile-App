@@ -118,6 +118,7 @@ router.get('/:workoutId', async (req, res) => {
   }
 });
 
+
 // Add an exercise to a workout
 router.post('/:workoutId/exercises', async (req, res) => {
   try {
@@ -172,6 +173,65 @@ router.put('/:workoutId/exercises/:exerciseId', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+//Update a workout name:
+router.put('/:workoutId', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+    const { name } = req.body;
+
+    if (!name || typeof name !== 'string') {
+      return res.status(400).json({ error: 'Invalid or missing "name" field' });
+    }
+
+    const workoutRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId);
+
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    await workoutRef.update({ name });
+    res.status(200).json({ message: 'Workout name updated successfully.' });
+  } catch (error) {
+    console.error('Error updating workout name:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Search Requests:
+router.get('/search', async (req, res) => {
+  try {
+    const { query } = req.query;
+    const uid = req.userId;
+
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: 'Invalid or missing "query" parameter' });
+    }
+
+    const snapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .where('name', '>=', query)
+      .where('name', '<=', query + '\uf8ff') // Firestore string range query
+      .orderBy('name')
+      .get();
+
+    const workouts = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+    res.status(200).json(workouts);
+  } catch (error) {
+    console.error('Error searching workouts:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 
 // Delete an exercise from a workout
 router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {
@@ -236,5 +296,8 @@ router.delete('/:workoutId', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+
+
 
 module.exports = router;

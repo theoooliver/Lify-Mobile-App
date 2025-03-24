@@ -7,13 +7,14 @@ require('dotenv').config();
 const admin = require('./config/firebase'); // Firebase Admin instance
 
 // Import your route modules
-const workoutsRouter = require('./routes/workouts');
-const exercisesRouter = require('./routes/exercises');
-const authRoutes = require('./routes/auth'); 
-const seedRoutes = require('./routes/seed');
-const dietRouter = require('./routes/diet');
+const authRoutes = require('./routes/admin/auth');
+const seedRoutes = require('./routes/admin/seed');
+const dietRouter = require('./routes/diet/diet');
+const workoutsRouter = require('./routes/workout/workouts');
+const exercisesRouter = require('./routes/workout/exercises');
+// Add running routes if applicable
+// const runningRouter = require('./routes/running/running');
 
-// Import verifyToken middleware from the new file
 const verifyToken = require('./middleware/verifyToken');
 
 const app = express();
@@ -23,16 +24,13 @@ const port = process.env.PORT || 3000;
 app.use(json());
 app.use(cors());
 
-// Mount the auth routes (these might be public, depending on your design)
-app.use('/api', authRoutes);
-
-// Protected routes: Workouts require authentication
-app.use('/api/workouts', verifyToken, workoutsRouter);
-app.use('/api/seed-exercises', seedRoutes);
-
-// Public routes: Exercises
-app.use('/api/exercises', exercisesRouter);
-app.use('/api/diet', verifyToken, dietRouter);
+// Mount the routes
+app.use('/api/auth', authRoutes); // Admin routes
+app.use('/api/seed-exercises', seedRoutes); // Admin routes
+app.use('/api/diet', verifyToken, dietRouter); // Diet routes
+app.use('/api/workouts', verifyToken, workoutsRouter); // Workout routes
+app.use('/api/exercises', exercisesRouter); // Public exercises route
+// app.use('/api/running', verifyToken, runningRouter); // Running routes (if applicable)
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);

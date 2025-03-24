@@ -4,7 +4,7 @@
 
 const express = require('express');
 const router = express.Router();
-const admin = require('../config/firebase');
+const admin = require('../../config/firebase');
 const firestore = admin.firestore();
 
 // Protecting the endpoint - might be useful later
