@@ -13,6 +13,7 @@ interface Workout {
   name: string;
   createdAt: string;
   exercises: string[];
+  exercisePreview?: { name: string }[]; // Add this property to match the usage
   // Add more fields as needed
 }
 
@@ -29,26 +30,9 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   const fetchWorkouts = async () => {
     try {
-      const data = await getWorkouts(); // Fetch workouts with exercises included if supported by the API
+      const data = await getWorkouts(); // Fetch workouts with exercise previews from the backend
       console.log('Fetched workouts:', data); // Debug log for fetched workouts
-
-      // If exercises are not included in the response, fetch them separately
-      const workoutsWithExercises = await Promise.all(
-        data.map(async (workout: Workout) => {
-          if (!workout.exercises || workout.exercises.length === 0) {
-            try {
-              const workoutDetail = await getWorkoutDetail(workout.id);
-              return { ...workout, exercises: workoutDetail.exercises || [] };
-            } catch (error) {
-              console.error(`Error fetching exercises for workoutId ${workout.id}:`, error);
-              return { ...workout, exercises: [] }; // Fallback to empty exercises
-            }
-          }
-          return workout;
-        })
-      );
-
-      setWorkouts(workoutsWithExercises);
+      setWorkouts(data); // Directly set the workouts as they already include exercise previews
     } catch (error) {
       console.error('Error fetching workouts:', error);
     } finally {
@@ -60,8 +44,8 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     try {
       const previews: { [key: string]: string } = {};
       workouts.forEach((workout) => {
-        const exerciseNames = workout.exercises
-          .map((exercise: any) => (typeof exercise === 'object' ? exercise.name : exercise))
+        const exerciseNames = (workout.exercisePreview ?? [])
+          .map((exercise: any) => exercise.name)
           .join(', ');
         previews[workout.id] =
           exerciseNames.length > 50 ? `${exerciseNames.slice(0, 47)}...` : exerciseNames || 'No exercises available';
