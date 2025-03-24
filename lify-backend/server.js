@@ -12,8 +12,7 @@ const seedRoutes = require('./routes/admin/seed');
 const dietRouter = require('./routes/diet/diet');
 const workoutsRouter = require('./routes/workout/workouts');
 const exercisesRouter = require('./routes/workout/exercises');
-// Add running routes if applicable
-// const runningRouter = require('./routes/running/running');
+const runningRouter = require('./routes/running/running');
 
 const verifyToken = require('./middleware/verifyToken');
 
@@ -30,7 +29,7 @@ app.use('/api/seed-exercises', seedRoutes); // Admin routes
 app.use('/api/diet', verifyToken, dietRouter); // Diet routes
 app.use('/api/workouts', verifyToken, workoutsRouter); // Workout routes
 app.use('/api/exercises', exercisesRouter); // Public exercises route
-// app.use('/api/running', verifyToken, runningRouter); // Running routes (if applicable)
+app.use('/api/running', verifyToken, runningRouter); // Running routes
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);
