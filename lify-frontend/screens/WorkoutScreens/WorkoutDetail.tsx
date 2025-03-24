@@ -22,12 +22,14 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const { workoutId } = route.params;
   const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [orderedExerciseIds, setOrderedExerciseIds] = useState<string[]>([]); // New state for ordered exercise IDs
 
   const fetchWorkoutDetails = async () => {
     try {
       console.log('Fetching workout with ID:', workoutId);
       const workoutData = await getWorkout(workoutId); // Fetch all data directly from the backend
       setWorkout(workoutData); // Use the backend response as-is
+      setOrderedExerciseIds(workoutData.exercises.map((exercise: Exercise) => exercise.id)); // Store the order of exercises
     } catch (error) {
       console.error('Error fetching workout details:', error);
     } finally {
@@ -38,6 +40,14 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   useEffect(() => {
     fetchWorkoutDetails();
   }, [workoutId]);
+
+  const getOrderedExerciseIds = () => {
+    return workout?.exercises.map((exercise) => exercise.id) || []; // Extract exercise IDs in the displayed order
+  };
+
+  useEffect(() => {
+    navigation.setParams({ orderedExerciseIds: getOrderedExerciseIds() }); // Pass the order back to navigation params
+  }, [workout]);
 
   if (loading) {
     return (

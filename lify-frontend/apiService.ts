@@ -141,3 +141,17 @@ export const getSets = async (exerciseId: string) => {
     throw error;
   }
 };
+
+export const getWorkoutDetail = async (workoutId: string) => {
+  try {
+    const response = await fetch(`https://your-api-endpoint/workouts/${workoutId}`); // Replace with your actual API endpoint
+    if (!response.ok) {
+      throw new Error('Failed to fetch workout detail');
+    }
+    const data = await response.json();
+    return data; // Ensure the response includes exercises in the correct order
+  } catch (error) {
+    console.error('Error fetching workout detail:', error);
+    throw error;
+  }
+};

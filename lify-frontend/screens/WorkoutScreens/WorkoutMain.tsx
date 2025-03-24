@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
-import { getWorkouts, getExercises, createWorkout, deleteWorkout } from '../../apiService'; // Adjust the path if necessary
+import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail } from '../../apiService'; // Adjust the path if necessary
 import { auth } from '../../firebaseConfig'; // Import Firebase auth
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
@@ -25,17 +25,60 @@ interface Exercise {
 const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exercisePreviews, setExercisePreviews] = useState<{ [key: string]: string }>({});
 
   const fetchWorkouts = async () => {
     try {
-      const data = await getWorkouts();
-      setWorkouts(data);
+      const data = await getWorkouts(); // Fetch workouts with exercises included if supported by the API
+      console.log('Fetched workouts:', data); // Debug log for fetched workouts
+
+      // If exercises are not included in the response, fetch them separately
+      const workoutsWithExercises = await Promise.all(
+        data.map(async (workout: Workout) => {
+          if (!workout.exercises || workout.exercises.length === 0) {
+            try {
+              const workoutDetail = await getWorkoutDetail(workout.id);
+              return { ...workout, exercises: workoutDetail.exercises || [] };
+            } catch (error) {
+              console.error(`Error fetching exercises for workoutId ${workout.id}:`, error);
+              return { ...workout, exercises: [] }; // Fallback to empty exercises
+            }
+          }
+          return workout;
+        })
+      );
+
+      setWorkouts(workoutsWithExercises);
     } catch (error) {
       console.error('Error fetching workouts:', error);
     } finally {
       setLoading(false);
     }
   };
+
+  const loadExercisePreviews = async () => {
+    try {
+      const previews: { [key: string]: string } = {};
+      workouts.forEach((workout) => {
+        const exerciseNames = workout.exercises
+          .map((exercise: any) => (typeof exercise === 'object' ? exercise.name : exercise))
+          .join(', ');
+        previews[workout.id] =
+          exerciseNames.length > 50 ? `${exerciseNames.slice(0, 47)}...` : exerciseNames || 'No exercises available';
+      });
+
+      console.log('Exercise previews:', previews); // Debug log for exercise previews
+      setExercisePreviews(previews); // Update state with fetched previews
+    } catch (error) {
+      console.error('Error loading exercise previews:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (workouts.length > 0) {
+      loadExercisePreviews();
+    }
+  }, [workouts]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -64,6 +107,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
     checkAuth();
   }, [navigation]);
+
+  const handleWorkoutPress = (workoutId: string, orderedExerciseIds: string[]) => {
+    navigation.navigate('WorkoutDetail', { workoutId, orderedExerciseIds });
+  };
 
   if (loading) {
     return (
@@ -99,7 +146,8 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             renderItem={({ item }) => (
               <WorkoutCard
                 name={item.name}
-                onPress={() => navigation.navigate('WorkoutDetail', { workoutId: item.id })}
+                preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
+                onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
                 onDelete={() => Alert.alert(
                   'Delete Workout',
                   'Are you sure you want to delete this workout?',
