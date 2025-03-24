@@ -27,7 +27,8 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Name and exercises are required' });
   }
 
-  try {
+  try {    
+
     // Get a reference to the user's workouts collection
     const workoutsCollectionRef = db.collection('users').doc(userId).collection('workouts');
     const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
@@ -60,7 +61,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Get all workouts for a user
+// Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
   try {
     const snapshot = await db
@@ -69,12 +70,34 @@ router.get('/', async (req, res) => {
       .collection('workouts')
       .orderBy('createdAt', 'desc')
       .get();
-    
-    const workouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    
+
+    const workouts = await Promise.all(
+      snapshot.docs.map(async (doc) => {
+        const workoutData = { id: doc.id, ...doc.data() };
+
+        // Fetch a preview of exercises (e.g., limit to 3 exercises)
+        const exercisesSnapshot = await db
+          .collection('users')
+          .doc(req.userId)
+          .collection('workouts')
+          .doc(doc.id)
+          .collection('exercises')
+          .limit(5)
+          .get();
+
+        const exercisePreview = exercisesSnapshot.docs.map((exerciseDoc) => ({
+          id: exerciseDoc.id,
+          name: exerciseDoc.data().name,
+        }));
+
+        // Add the exercise preview to the workout data
+        return { ...workoutData, exercisePreview };
+      })
+    );
+
     res.status(200).json(workouts);
   } catch (error) {
-    console.error("Error fetching workouts:", error);
+    console.error('Error fetching workouts with exercise previews:', error);
     res.status(500).json({ error: error.message });
   }
 });
