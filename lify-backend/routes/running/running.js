@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const admin = require('../../config/firebase');
 const db = admin.firestore();
+const axios = require('axios');
+
 
 const extractUserId = (req, res, next)  => {
     if(!req.user || !req.user.uid) { 
