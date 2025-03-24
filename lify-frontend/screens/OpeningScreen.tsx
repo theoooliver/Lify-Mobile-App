@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { SafeAreaView, ScrollView, Image, Text, StyleSheet } from 'react-native';
+import { SafeAreaView, View, Image, Text, StyleSheet } from 'react-native';
 
 function OpeningScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
@@ -12,7 +12,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollView}>
+      <View style={styles.container}>
         <Image
           source={require('../assets/images/whitelify_logo.png')}
           resizeMode={"contain"}
@@ -21,7 +21,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
         <Text style={styles.text}>
           {"Lify"}
         </Text>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -31,11 +31,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#3D8E33",
   },
-  scrollView: {
-    flexGrow: 1,
+  container: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: "#3D8E33",
+    paddingVertical: 50, // Add padding to center content more vertically
   },
   image: {
     height: 302,

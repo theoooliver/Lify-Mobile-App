@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SafeAreaView, View, ScrollView, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import { auth } from '../firebaseConfig'; // Import Firebase auth
@@ -109,7 +109,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
         <Icon name="leftsquareo" size={35} color="#3D8E33" />
       </TouchableOpacity>
-      <ScrollView contentContainerStyle={styles.scrollViewContent}>
+      <View style={styles.ViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>
         <Text style={styles.label}>Please, enter your information:</Text>
         <Text> </Text>
@@ -157,7 +157,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
         <TouchableOpacity style={styles.button} onPress={handleSignUp}>
           <Text style={styles.buttonText}>Sign up</Text>
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -173,10 +173,10 @@ const styles = StyleSheet.create({
     left: 30,
     zIndex: 1,
   },
-  scrollViewContent: {
+  ViewContent: {
     flexGrow: 1,
     backgroundColor: "#FFFFFF",
-    paddingTop: 62,
+    paddingTop: 100, // Increase padding to center content more vertically
     alignItems: 'center',
   },
   title: {

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert } from 'react-native';
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
 import { getWorkouts, getExercises, createWorkout, deleteWorkout } from '../../apiService'; // Adjust the path if necessary
 import { auth } from '../../firebaseConfig'; // Import Firebase auth
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set
 import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
+import { useFocusEffect } from '@react-navigation/native'; // Import useFocusEffect
 
 interface Workout {
   id: string;
@@ -23,12 +24,7 @@ interface Exercise {
 
 const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [newRoutineName, setNewRoutineName] = useState('');
-  const [selectedExercises, setSelectedExercises] = useState<string[]>([]);
-  const [exerciseDropdownVisible, setExerciseDropdownVisible] = useState(false);
 
   const fetchWorkouts = async () => {
     try {
@@ -41,51 +37,11 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  const fetchExercises = async () => {
-    try {
-      const data = await getExercises();
-      setExercises(data);
-    } catch (error) {
-      console.error('Error fetching exercises:', error);
-    }
-  };
-
-  const handleCreateRoutine = async () => {
-    try {
-      // Map selected exercise IDs to their full objects
-      const selectedExerciseObjects = selectedExercises
-        .map((exerciseId) => exercises.find((exercise) => exercise.id === exerciseId))
-        .filter((exercise): exercise is Exercise => !!exercise); // Filter out undefined values
-
-      // Ensure all selected exercises are valid
-      if (selectedExerciseObjects.length !== selectedExercises.length) {
-        Alert.alert('Error', 'One or more selected exercises are invalid.');
-        return;
-      }
-
-      // Send full exercise objects to the backend
-      const newWorkout = await createWorkout({
-        name: newRoutineName,
-        exercises: selectedExerciseObjects, // Send full exercise objects
-      });
-
-      setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]);
-      setModalVisible(false);
-      setNewRoutineName('');
-      setSelectedExercises([]);
-    } catch (error) {
-      console.error('Error creating routine:', error);
-      Alert.alert('Error', 'Failed to create routine. Please try again.');
-    }
-  };
-
-  const handleSelectExercise = (exerciseId: string) => {
-    setSelectedExercises((prevSelected) =>
-      prevSelected.includes(exerciseId)
-        ? prevSelected.filter((id) => id !== exerciseId)
-        : [...prevSelected, exerciseId]
-    );
-  };
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchWorkouts(); // Fetch workouts whenever the screen is focused
+    }, [])
+  );
 
   const handleDeleteWorkout = async (workoutId: string) => {
     try {
@@ -103,7 +59,6 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
         navigation.replace('Login');
       } else {
         fetchWorkouts();
-        fetchExercises();
       }
     };
 
@@ -125,7 +80,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       </TouchableOpacity>
       <View style={styles.container}>
         <View style={styles.buttonRow}>
-          <TouchableOpacity style={styles.createButton} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.createButton}
+            onPress={() => navigation.navigate('WorkoutCreation')} // Navigate to the new screen
+          >
             <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
             <Text style={styles.createButtonText}>New Routine</Text>
           </TouchableOpacity>
@@ -153,61 +111,15 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 )}
               />
             )}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1 }}
+            style={{ flex: 1 }}
+            nestedScrollEnabled={true} // Enable nested scrolling for Android
           />
         ) : (
           <Text style={styles.noWorkoutsText}>No workouts found.</Text>
         )}
       </View>
-
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Create New Routine</Text>
-            <TextInput
-              style={styles.input}
-              value={newRoutineName}
-              onChangeText={setNewRoutineName}
-              placeholder="Routine Name"
-              placeholderTextColor="#999"
-            />
-            <TouchableOpacity
-              style={styles.dropdownButton}
-              onPress={() => setExerciseDropdownVisible(!exerciseDropdownVisible)}
-            >
-              <Text style={styles.dropdownButtonText}>Select Exercises</Text>
-            </TouchableOpacity>
-            {exerciseDropdownVisible && (
-              <ScrollView style={styles.exerciseList}>
-                {exercises.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[
-                      styles.exerciseItem,
-                      selectedExercises.includes(item.id) && styles.selectedExerciseItem,
-                    ]}
-                    onPress={() => handleSelectExercise(item.id)}
-                  >
-                    <Text style={styles.exerciseItemText}>{item.name}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-            <View style={styles.modalButtonContainer}>
-              <TouchableOpacity style={styles.modalButton} onPress={handleCreateRoutine}>
-                <Text style={styles.modalButtonText}>Create</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalButton} onPress={() => setModalVisible(false)}>
-                <Text style={styles.modalButtonText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 };
@@ -219,17 +131,15 @@ const styles = StyleSheet.create({
   },
   backButton: {
     position: 'absolute',
-    top: 70,
-    left: 30,
+    top: 80, 
+    left: 20, 
     zIndex: 1,
   },
   container: {
     flex: 1,
     padding: 20,
+    paddingTop: 80, 
     backgroundColor: '#fff',
-    position: 'absolute',
-    top: 150,
-    width: '100%',
   },
   loadingContainer: {
     flex: 1,
