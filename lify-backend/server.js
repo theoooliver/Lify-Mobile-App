@@ -31,7 +31,7 @@ app.use('/api/diet', verifyToken, dietRouter); // Diet routes
 app.use('/api/workouts', verifyToken, workoutsRouter); // Workout routes
 app.use('/api/exercises', exercisesRouter); // Public exercises route
 app.use('/api/running', verifyToken, runningRouter); // Running routes
-app.use('/api/sessions', sessionRouter); // Workout session routes
+app.use('/api/sessions', verifyToken, sessionRouter); // Workout session routes
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);
