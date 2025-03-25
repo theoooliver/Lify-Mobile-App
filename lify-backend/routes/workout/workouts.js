@@ -171,6 +171,20 @@ router.post('/:workoutId/exercises', async (req, res) => {
 // Update an exercise in a workout
 router.put('/:workoutId/exercises/:exerciseId', async (req, res) => {
   try {
+    const { sets, reps, weight } = req.body;
+
+    // added an input validation
+    if (sets !== undefined && (!Number.isInteger(sets) || sets <= 0)) {
+      return res.status(400).json({ error: '"sets" must be a positive integer.' });
+    }
+    if (reps !== undefined && (!Number.isInteger(reps) || reps <= 0)) {
+      return res.status(400).json({ error: '"reps" must be a positive integer.' });
+    }
+    if (weight !== undefined && (typeof weight !== 'number' || weight < 0)) {
+      return res.status(400).json({ error: '"weight" must be a non-negative number.' });
+    }
+
+    // Proceed with the update logic
     const uid = req.userId;
     const { workoutId, exerciseId } = req.params;
     const updateData = req.body;
