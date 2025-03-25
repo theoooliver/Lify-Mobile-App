@@ -13,7 +13,7 @@ const dietRouter = require('./routes/diet/diet');
 const workoutsRouter = require('./routes/workout/workouts');
 const exercisesRouter = require('./routes/workout/exercises');
 const runningRouter = require('./routes/running/running');
-const sessionRouter = require('./routes/workout/workoutSessions')
+const sessionRouter = require('./routes/workout/sessions')
 
 const verifyToken = require('./middleware/verifyToken');
 
@@ -31,7 +31,7 @@ app.use('/api/diet', verifyToken, dietRouter); // Diet routes
 app.use('/api/workouts', verifyToken, workoutsRouter); // Workout routes
 app.use('/api/exercises', exercisesRouter); // Public exercises route
 app.use('/api/running', verifyToken, runningRouter); // Running routes
-app.use('/api/sessions', verifyToken, sessionRouter); // Workout session routes
+app.use('/api/workout-sessions', verifyToken, sessionRouter); // Workout session routes
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server running on port ${port}`);
