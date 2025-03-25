@@ -27,6 +27,9 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loading, setLoading] = useState(true);
   const [exercisePreviews, setExercisePreviews] = useState<{ [key: string]: string }>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filteredWorkouts, setFilteredWorkouts] = useState<Workout[]>([]);
+  const [isSearchVisible, setIsSearchVisible] = useState(false);
 
   const fetchWorkouts = async () => {
     try {
@@ -96,6 +99,29 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     navigation.navigate('WorkoutDetail', { workoutId, orderedExerciseIds });
   };
 
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (query.trim() === '') {
+      setFilteredWorkouts(workouts);
+    } else {
+      const filtered = workouts.filter((workout) =>
+        workout.name.toLowerCase().includes(query.toLowerCase())
+      );
+      setFilteredWorkouts(filtered);
+    }
+  };
+
+  const toggleSearch = () => {
+    setIsSearchVisible((prev) => !prev);
+    if (isSearchVisible) {
+      setSearchQuery(''); // Clear search query when hiding the search input
+    }
+  };
+
+  useEffect(() => {
+    setFilteredWorkouts(workouts); // Initialize filtered workouts with all workouts
+  }, [workouts]);
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -118,14 +144,23 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
             <Text style={styles.createButtonText}>New Routine</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.exploreButton} onPress={() => console.log('Explore')}>
+          <TouchableOpacity style={styles.exploreButton} onPress={toggleSearch}>
             <FontAwesome name="search" size={20} color="#FFFFFF" style={styles.icon} />
             <Text style={styles.exploreButtonText}>Explore</Text>
           </TouchableOpacity>
         </View>
-        {workouts.length > 0 ? (
+        {isSearchVisible && (
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search workouts..."
+            placeholderTextColor="#999"
+            value={searchQuery}
+            onChangeText={handleSearch}
+          />
+        )}
+        {filteredWorkouts.length > 0 ? (
           <FlatList
-            data={workouts}
+            data={filteredWorkouts}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <WorkoutCard
@@ -318,6 +353,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     textAlign: 'center',
+  },
+  searchInput: {
+    width: '100%',
+    padding: 10,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#3D8E33',
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    color: '#3D8E33',
   },
 });
 
