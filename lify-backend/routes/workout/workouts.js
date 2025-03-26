@@ -108,8 +108,18 @@ router.post('/:workoutId/duplicate', async (req, res) => {
 
     await batch.commit();
 
+    // Fetch exercise preview for the duplicated workout
+    const exercisePreview = originalExercisesSnapshot.docs.map((doc) => ({
+      id: doc.id,
+      name: doc.data().name,
+    }));
+
     console.log('Workout duplicated successfully:', { id: newWorkoutRef.id }); // Debug log
-    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData });
+    res.status(201).json({ 
+      id: newWorkoutRef.id, 
+      ...newWorkoutData, 
+      exercisePreview // Include exercise preview in the response
+    });
   } catch (error) {
     console.error('Error duplicating workout:', error);
     res.status(500).json({ error: 'Failed to duplicate workout' });

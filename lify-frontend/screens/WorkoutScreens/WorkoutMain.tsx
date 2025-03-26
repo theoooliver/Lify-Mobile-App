@@ -134,28 +134,17 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       const duplicatedWorkout = await response.json();
       console.log('Duplicated workout:', duplicatedWorkout); // Debug log
 
-      // Retry fetching full details of the duplicated workout
-      const fetchWithRetry = async (workoutId: string, retries: number, delay: number) => {
-        for (let i = 0; i < retries; i++) {
-          try {
-            const fullWorkoutDetails = await getWorkout(workoutId);
-            return fullWorkoutDetails;
-          } catch (error) {
-            if (i < retries - 1) {
-              console.warn(`Retrying fetch for workout ${workoutId} (${i + 1}/${retries})...`);
-              await new Promise((resolve) => setTimeout(resolve, delay));
-            } else {
-              throw error;
-            }
-          }
-        }
-      };
+      // Copy the exercise preview from the original workout
+      const originalPreview = exercisePreviews[workoutId] || 'No exercises available';
 
-      const fullWorkoutDetails = await fetchWithRetry(duplicatedWorkout.newWorkoutId, 5, 1000); // Retry up to 5 times with a 1-second delay
-      console.log('Full details of duplicated workout:', fullWorkoutDetails); // Debug log
-
-      // Add the fully populated workout to the state
+      // Add the duplicated workout to the state
+      const fullWorkoutDetails = await getWorkout(duplicatedWorkout.newWorkoutId);
       setWorkouts((prevWorkouts) => [...prevWorkouts, fullWorkoutDetails]);
+
+      // Add a delay before updating the exercise previews
+      setTimeout(() => {
+        setExercisePreviews((prev) => ({ ...prev, [duplicatedWorkout.newWorkoutId]: originalPreview }));
+      }, 30); // 500ms delay
     } catch (error) {
       if (error instanceof Error) {
         console.error('Error duplicating workout:', error.message); // Log error message
