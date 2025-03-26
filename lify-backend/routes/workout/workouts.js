@@ -269,6 +269,62 @@ router.get('/search', async (req, res) => {
   }
 });
 
+// Duplicate a workout
+router.post('/:workoutId/duplicate', async (req, res) => {
+  try {
+    const { workoutId } = req.params;
+    const uid = req.userId;
+
+    // Fetch the original workout
+    const workoutDoc = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .get();
+
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    const workoutData = workoutDoc.data();
+
+    // Fetch the exercises for the workout
+    const exercisesSnapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .get();
+
+    const exercises = exercisesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+    // Create a new workout with the same details but a modified name
+    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
+    const newWorkoutData = {
+      ...workoutData,
+      name: `${workoutData.name}(1)`, // Append "(1)" to the name
+      createdAt: new Date().toISOString(),
+    };
+
+    await newWorkoutRef.set(newWorkoutData);
+
+    // Add the exercises to the new workout
+    const batch = db.batch();
+    exercises.forEach((exercise) => {
+      const newExerciseRef = newWorkoutRef.collection('exercises').doc();
+      batch.set(newExerciseRef, exercise);
+    });
+
+    await batch.commit();
+
+    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData, exercises });
+  } catch (error) {
+    console.error('Error duplicating workout:', error);
+    res.status(500).json({ error: 'Failed to duplicate workout' });
+  }
+});
 
 // Delete an exercise from a workout
 router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {
@@ -333,8 +389,5 @@ router.delete('/:workoutId', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-
-
 
 module.exports = router;

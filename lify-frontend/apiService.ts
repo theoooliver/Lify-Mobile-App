@@ -215,3 +215,22 @@ export const endWorkoutSession = async (sessionId: string, status: 'completed' |
     throw error;
   }
 };
+
+export const duplicateWorkout = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    const response = await axios.post(
+      `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/duplicate`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    console.error('Error duplicating workout:', error);
+    throw error;
+  }
+};

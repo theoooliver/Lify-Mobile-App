@@ -1,36 +1,76 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Alert } from 'react-native';
 import Entypo from 'react-native-vector-icons/Entypo';
+import Ionicons from 'react-native-vector-icons/Ionicons'; // Import Ionicons
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import MaterialCommunityIcons
 
 interface WorkoutCardProps {
   name: string;
   preview: string | undefined;
   onPress: () => void;
   onDelete: () => void;
-  onStartRoutine?: () => Promise<void>; 
+  onStartRoutine?: () => Promise<void>;
+  onDuplicate: () => void; // Add onDuplicate prop
 }
 
-const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete, onStartRoutine }) => {
+const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete, onStartRoutine, onDuplicate }) => {
+  const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const toggleModal = () => {
+    setIsModalVisible((prev) => !prev);
+  };
+
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>{name}</Text>
-        <TouchableOpacity onPress={onDelete}>
-          <Entypo name="dots-three-vertical" size={20} color="#555" />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardPreview} numberOfLines={1} ellipsizeMode="tail">
-          {preview ? String(preview) : 'No preview available'}
-        </Text>
-        <TouchableOpacity
-          style={styles.startButton}
-          onPress={onStartRoutine} // Use the onStartRoutine prop for the button
-        >
-          <Text style={styles.startButtonText}>Start Routine</Text>
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity style={styles.card} onPress={onPress}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>{name}</Text>
+          <TouchableOpacity onPress={toggleModal}>
+            <Entypo name="dots-three-horizontal" size={20} color="#555" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.cardContent}>
+          <Text style={styles.cardPreview} numberOfLines={1} ellipsizeMode="tail">
+            {preview ? String(preview) : 'No preview available'}
+          </Text>
+          <TouchableOpacity
+            style={styles.startButton}
+            onPress={onStartRoutine} // Use the onStartRoutine prop for the button
+          >
+            <Text style={styles.startButtonText}>Start Routine</Text>
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+
+      {/* Bottom Sheet Modal */}
+      <Modal
+        visible={isModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={toggleModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalHeader}>{name}</Text>
+            <TouchableOpacity style={styles.modalOption} onPress={onDuplicate}>
+              <Ionicons name="duplicate-outline" size={20} color="#333" style={styles.modalOptionIcon} />
+              <Text style={styles.modalOptionText}>Duplicate Routine</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalOption} onPress={() => Alert.alert('Edit Routine')}>
+              <MaterialCommunityIcons name="file-document-edit-outline" size={20} color="#333" style={styles.modalOptionIcon} />
+              <Text style={styles.modalOptionText}>Edit Routine</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalOption} onPress={onDelete}>
+              <MaterialCommunityIcons name="delete-outline" size={20} color="#FF0000" style={styles.modalOptionIcon} />
+              <Text style={[styles.modalOptionText, styles.deleteText]}>Delete Routine</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalCloseButton} onPress={toggleModal}>
+              <Text style={styles.modalCloseButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 };
 
@@ -75,13 +115,52 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
-  deleteButton: {
-    alignSelf: 'flex-end',
-    padding: 10,
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
-  deleteButtonText: {
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+  },
+  modalHeader: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  modalOption: {
+    flexDirection: 'row',
+    alignItems: 'center', // Align items vertically to the center
+    justifyContent: 'flex-start', // Align items horizontally to the start
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ddd',
+  },
+  modalOptionIcon: {
+    marginRight: 10,
+  },
+  modalOptionText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  deleteText: {
     color: '#FF0000',
-    fontSize: 14,
+  },
+  modalCloseButton: {
+    marginTop: 20,
+    paddingVertical: 15,
+    backgroundColor: '#3D8E33',
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalCloseButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

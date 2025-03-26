@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
-import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail, createWorkoutSession } from '../../apiService'; // Adjust the path if necessary
+import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail, createWorkoutSession, duplicateWorkout } from '../../apiService'; // Adjust the path if necessary
 import { auth } from '../../firebaseConfig'; // Import Firebase auth
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set\
+import Entypo from 'react-native-vector-icons/Entypo'; // Import the Entypo icon set
 import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
 import { useFocusEffect } from '@react-navigation/native'; // Import useFocusEffect
 
@@ -109,6 +110,16 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
+  const handleDuplicateWorkout = async (workout: Workout) => {
+    try {
+      const newWorkout = await duplicateWorkout(workout.id); // Call the backend API
+      setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]); // Add the new workout to the list
+    } catch (error) {
+      console.error('Error duplicating workout:', error);
+      Alert.alert('Error', 'Failed to duplicate the workout. Please try again.');
+    }
+  };
+
   const handleSearch = (query: string) => {
     setSearchQuery(query);
     if (query.trim() === '') {
@@ -158,6 +169,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             <FontAwesome name="search" size={20} color="#FFFFFF" style={styles.icon} />
             <Text style={styles.exploreButtonText}>Explore</Text>
           </TouchableOpacity>
+          <Entypo name="dots-three-horizontal" size={20} color="#FFFFFF" style={styles.icon} />
         </View>
         {isSearchVisible && (
           <TextInput
@@ -187,6 +199,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                   { cancelable: true }
                 )}
                 onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
+                onDuplicate={() => handleDuplicateWorkout(item)} // Add duplicate functionality
               />
             )}
             keyboardShouldPersistTaps="handled"
