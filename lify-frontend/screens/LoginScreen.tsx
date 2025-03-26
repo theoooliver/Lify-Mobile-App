@@ -1,17 +1,8 @@
 import React, { useState } from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  Image,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  View,
-  Alert
-} from 'react-native';
+import { SafeAreaView, View, Image, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import Icon from 'react-native-vector-icons/FontAwesome';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../firebaseConfig'; // Adjust the path as necessary
+import { auth } from '../firebaseConfig';
 import { setAuthToken } from '../apiService';
 
 function LoginScreen({ navigation }: { navigation: any }) {
@@ -40,6 +31,9 @@ function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
         <View style={styles.container}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Opening')}>
+            <Icon name="arrow-left" size={30} color="#3D8E33" />
+          </TouchableOpacity>
           <Image
             source={require('../assets/images/greenlify_logo.png')}
             resizeMode={"contain"}
@@ -91,6 +85,11 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'center', // Center content vertically
     flex: 1, // Ensure the container takes up the full height
+  },
+  backButton: {
+    position: 'absolute',
+    top: 40,
+    left: 20,
   },
   image: {
     height: 340,

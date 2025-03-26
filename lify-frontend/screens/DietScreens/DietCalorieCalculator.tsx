@@ -1,8 +1,7 @@
-// Had to remake the page with some copilot help, but it should be working now / Base Calorie Calculator -Roderick
 import React, { useState } from "react";
 import { View, Text, TextInput, Button, StyleSheet, TouchableOpacity, Modal } from "react-native";
 import { Picker } from "@react-native-picker/picker";
-import Icon from "react-native-vector-icons/AntDesign";
+import Icon from "react-native-vector-icons/FontAwesome";
 
 const DietCalorieCalculator = ({ navigation }: { navigation: any }) => {
   const [weight, setWeight] = useState("");
@@ -34,12 +33,9 @@ const DietCalorieCalculator = ({ navigation }: { navigation: any }) => {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.navigate("DietMain")}
-            >
-              <Icon name="leftsquareo" size={35} color="#3D8E33" />
-            </TouchableOpacity>
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('DietMain')}>
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
+      </TouchableOpacity>
 
       <Text style={styles.label}>Weight (kg):</Text>
       <TextInput style={styles.input} keyboardType="numeric" value={weight} onChangeText={setWeight} />

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
-import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail, createWorkoutSession, duplicateWorkout } from '../../apiService'; // Adjust the path if necessary
-import { auth } from '../../firebaseConfig'; // Import Firebase auth
-import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
-import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set\
-import Entypo from 'react-native-vector-icons/Entypo'; // Import the Entypo icon set
-import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
-import { useFocusEffect } from '@react-navigation/native'; // Import useFocusEffect
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import FontAwesome from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import Entypo from 'react-native-vector-icons/Entypo';
+import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout } from '../../apiService';
+import { auth } from '../../firebaseConfig';
+import WorkoutCard from '../../components/WorkoutCard';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface Workout {
   id: string;
@@ -110,10 +110,14 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  const handleDuplicateWorkout = async (workout: Workout) => {
+  const handleDuplicateWorkout = async (workoutId: string) => {
     try {
-      const newWorkout = await duplicateWorkout(workout.id); // Call the backend API
-      setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]); // Add the new workout to the list
+      const newWorkout = await duplicateWorkout(workoutId); // Call the backend API for duplication
+      if (!newWorkout.id) {
+        throw new Error('Duplicated workout does not have a unique ID');
+      }
+      setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]); // Add the duplicated workout to the list immediately
+      Alert.alert('Success', 'Workout duplicated successfully!');
     } catch (error) {
       console.error('Error duplicating workout:', error);
       Alert.alert('Error', 'Failed to duplicate the workout. Please try again.');
@@ -154,7 +158,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.container}>
         <View style={styles.buttonRow}>
@@ -183,7 +187,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
         {filteredWorkouts.length > 0 ? (
           <FlatList
             data={filteredWorkouts}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item) => item.id} // Ensure unique keys for each workout
             renderItem={({ item }) => (
               <WorkoutCard
                 name={item.name}
@@ -199,7 +203,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                   { cancelable: true }
                 )}
                 onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-                onDuplicate={() => handleDuplicateWorkout(item)} // Add duplicate functionality
+                onDuplicate={() => handleDuplicateWorkout(item.id)} // Pass the workout ID to the duplicate function
               />
             )}
             keyboardShouldPersistTaps="handled"

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StyleSheet } from 'react-native';
+import Icon from 'react-native-vector-icons/FontAwesome';
 import { getExercises, createWorkout } from '../../apiService';
-import Icon from 'react-native-vector-icons/AntDesign';
 
 interface Exercise {
   id: string;
@@ -89,7 +89,7 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.container}>
         <Text style={styles.title}>Create New Routine</Text>

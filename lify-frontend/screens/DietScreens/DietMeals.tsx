@@ -1,23 +1,6 @@
-// Not last version - fix according to team's goals.
-
 import React, { useEffect, useState } from "react";
-import {
-  SafeAreaView,
-  View,
-  Text,
-  TextInput,
-  Button,
-  StyleSheet,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  TouchableWithoutFeedback,
-  Keyboard,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Platform,
-} from "react-native";
-import Icon from "react-native-vector-icons/AntDesign";
+import { SafeAreaView, View, Text, TextInput, Button, StyleSheet, TouchableOpacity, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard, ScrollView, ActivityIndicator, Alert, Platform } from "react-native";
+import Icon from "react-native-vector-icons/FontAwesome";
 import axios from "axios";
 import { auth } from "../../firebaseConfig";
 
@@ -132,7 +115,7 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
             style={styles.backButton}
             onPress={() => navigation.navigate("DietMain")}
           >
-            <Icon name="leftsquareo" size={35} color="#3D8E33" />
+            <Icon name="arrow-left" size={30} color="#3D8E33" />
           </TouchableOpacity>
           {/* Date Input */}
           <View style={styles.dateDisplay}>

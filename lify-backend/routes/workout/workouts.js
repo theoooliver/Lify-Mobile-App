@@ -61,6 +61,65 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Duplicate a workout
+router.post('/:workoutId/duplicate', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+
+    // Reference to the original workout
+    const originalWorkoutRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId);
+
+    const originalWorkoutDoc = await originalWorkoutRef.get();
+    if (!originalWorkoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    // Get the original workout data
+    const originalWorkoutData = originalWorkoutDoc.data();
+
+    // Create a new workout document
+    const newWorkoutRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(); // Auto-generate a new workout ID
+
+    const newWorkoutData = {
+      ...originalWorkoutData,
+      name: `${originalWorkoutData.name} (Copy)`, // Append "Copy" to the name
+      createdAt: new Date().toISOString(), // Set a new creation date
+    };
+
+    await newWorkoutRef.set(newWorkoutData);
+
+    // Duplicate exercises from the original workout
+    const originalExercisesRef = originalWorkoutRef.collection('exercises');
+    const exercisesSnapshot = await originalExercisesRef.get();
+
+    const batch = db.batch();
+    exercisesSnapshot.forEach((exerciseDoc) => {
+      const newExerciseRef = newWorkoutRef.collection('exercises').doc(); // Auto-generate a new exercise ID
+      batch.set(newExerciseRef, exerciseDoc.data()); // Copy exercise data
+    });
+
+    await batch.commit();
+
+    res.status(201).json({
+      message: 'Workout duplicated successfully.',
+      newWorkoutId: newWorkoutRef.id,
+      newWorkoutData,
+    });
+  } catch (error) {
+    console.error('Error duplicating workout:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
   try {
