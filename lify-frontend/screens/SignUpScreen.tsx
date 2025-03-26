@@ -65,7 +65,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
     console.log('Payload:', payload);
   
     try {
-      const response = await fetch('https://lify-app-production.up.railway.app/api/register', {
+      const response = await fetch('https://lify-app-production.up.railway.app/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -73,9 +73,22 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       console.log('Fetch response:', response);
   
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Server responded with error:', errorData);
-        throw new Error(errorData.error || 'Registration failed');
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          const errorData = await response.json();
+          console.error('Server responded with error:', errorData);
+          throw new Error(errorData.error || 'Registration failed');
+        } else {
+          const errorText = await response.text();
+          console.error('Server responded with non-JSON error:', errorText);
+          if (response.status === 404) {
+            throw new Error(
+              'Registration failed: The server could not find the requested endpoint. Please check if the API URL is correct.'
+            );
+          } else {
+            throw new Error(`Registration failed with status ${response.status}`);
+          }
+        }
       }
       
       const data = await response.json();
