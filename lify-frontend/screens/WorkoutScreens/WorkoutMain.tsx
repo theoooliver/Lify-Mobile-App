@@ -4,7 +4,7 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Entypo from 'react-native-vector-icons/Entypo';
-import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout } from '../../apiService';
+import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout, getWorkout } from '../../apiService';
 import { auth } from '../../firebaseConfig';
 import WorkoutCard from '../../components/WorkoutCard';
 import { useFocusEffect } from '@react-navigation/native';
@@ -31,6 +31,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredWorkouts, setFilteredWorkouts] = useState<Workout[]>([]);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [optionsModalVisible, setOptionsModalVisible] = useState(false); // Add state for modal visibility
 
   const fetchWorkouts = async () => {
     try {
@@ -112,15 +113,56 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   const handleDuplicateWorkout = async (workoutId: string) => {
     try {
-      const newWorkout = await duplicateWorkout(workoutId); // Call the backend API for duplication
-      if (!newWorkout.id) {
-        throw new Error('Duplicated workout does not have a unique ID');
+      const baseUrl = 'https://lify-app-production.up.railway.app'; // Ensure the correct base URL
+      const url = `${baseUrl}/api/workouts/${workoutId}/duplicate`;
+      console.log('Sending duplicate request to:', url); // Debug log
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`, // Include the auth token
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Error response from server:', errorText); // Log server error
+        throw new Error(`Failed to duplicate workout: ${response.statusText}`);
       }
-      setWorkouts((prevWorkouts) => [...prevWorkouts, newWorkout]); // Add the duplicated workout to the list immediately
-      Alert.alert('Success', 'Workout duplicated successfully!');
+
+      const duplicatedWorkout = await response.json();
+      console.log('Duplicated workout:', duplicatedWorkout); // Debug log
+
+      // Retry fetching full details of the duplicated workout
+      const fetchWithRetry = async (workoutId: string, retries: number, delay: number) => {
+        for (let i = 0; i < retries; i++) {
+          try {
+            const fullWorkoutDetails = await getWorkout(workoutId);
+            return fullWorkoutDetails;
+          } catch (error) {
+            if (i < retries - 1) {
+              console.warn(`Retrying fetch for workout ${workoutId} (${i + 1}/${retries})...`);
+              await new Promise((resolve) => setTimeout(resolve, delay));
+            } else {
+              throw error;
+            }
+          }
+        }
+      };
+
+      const fullWorkoutDetails = await fetchWithRetry(duplicatedWorkout.newWorkoutId, 5, 1000); // Retry up to 5 times with a 1-second delay
+      console.log('Full details of duplicated workout:', fullWorkoutDetails); // Debug log
+
+      // Add the fully populated workout to the state
+      setWorkouts((prevWorkouts) => [...prevWorkouts, fullWorkoutDetails]);
     } catch (error) {
-      console.error('Error duplicating workout:', error);
-      Alert.alert('Error', 'Failed to duplicate the workout. Please try again.');
+      if (error instanceof Error) {
+        console.error('Error duplicating workout:', error.message); // Log error message
+      } else {
+        console.error('Error duplicating workout:', error); // Log unknown error
+      }
+      Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
     }
   };
 
@@ -146,6 +188,11 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   useEffect(() => {
     setFilteredWorkouts(workouts); // Initialize filtered workouts with all workouts
   }, [workouts]);
+
+  const closeOptionsModal = () => {
+    console.log('Closing options modal...');
+    setOptionsModalVisible(false); // Ensure the state is updated
+  };
 
   if (loading) {
     return (
@@ -203,7 +250,22 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                   { cancelable: true }
                 )}
                 onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-                onDuplicate={() => handleDuplicateWorkout(item.id)} // Pass the workout ID to the duplicate function
+                onDuplicate={() => Alert.alert(
+                  'Duplicate Routine',
+                  'Are you sure you want to duplicate this workout?',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { 
+                      text: 'Duplicate', 
+                      onPress: () => {
+                        console.log('Duplicate confirmed. Closing modal...'); // Debug log
+                        {closeOptionsModal}
+                        handleDuplicateWorkout(item.id); // Proceed with duplication
+                      },
+                    },
+                  ],
+                  { cancelable: true }
+                )}
               />
             )}
             keyboardShouldPersistTaps="handled"
@@ -215,6 +277,17 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
           <Text style={styles.noWorkoutsText}>No workouts found.</Text>
         )}
       </View>
+      {optionsModalVisible && ( // Conditionally render the modal
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Options</Text>
+            {/* Add modal content here */}
+            <TouchableOpacity onPress={closeOptionsModal}>
+              <Text style={styles.modalButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };

@@ -79,40 +79,37 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
-    const workoutData = workoutDoc.data();
+    const originalWorkoutData = workoutDoc.data();
+    const { exercises: _, ...baseWorkoutData } = originalWorkoutData;
 
-    // Fetch the exercises for the workout
-    const exercisesSnapshot = await db
+    // Create a new workout document
+    const newWorkoutRef = db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(workoutId)
-      .collection('exercises')
-      .get();
+      .doc();
 
-    const exercises = exercisesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-
-    // Create a new workout with the same details but a modified name
-    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
     const newWorkoutData = {
-      ...workoutData,
-      name: `${workoutData.name}(1)`, // Append "(1)" to the name
+      ...baseWorkoutData,
+      name: `${baseWorkoutData.name} (Copy)`,
       createdAt: new Date().toISOString(),
     };
 
     await newWorkoutRef.set(newWorkoutData);
 
-    // Add the exercises to the new workout
+    // Duplicate the exercises subcollection
+    const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
     const batch = db.batch();
-    exercises.forEach((exercise) => {
+
+    originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
-      batch.set(newExerciseRef, exercise);
+      batch.set(newExerciseRef, doc.data());
     });
 
     await batch.commit();
 
-    // Include the new workout ID in the response
-    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData, exercises });
+    console.log('Workout duplicated successfully:', { id: newWorkoutRef.id }); // Debug log
+    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData });
   } catch (error) {
     console.error('Error duplicating workout:', error);
     res.status(500).json({ error: 'Failed to duplicate workout' });

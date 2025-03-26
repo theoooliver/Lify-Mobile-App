@@ -52,7 +52,10 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalHeader}>{name}</Text>
-            <TouchableOpacity style={styles.modalOption} onPress={onDuplicate}>
+            <TouchableOpacity style={styles.modalOption} onPress={() => {
+              toggleModal(); // Close the modal
+              onDuplicate(); // Trigger the duplicate routine action
+            }}>
               <Ionicons name="duplicate-outline" size={20} color="#333" style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Duplicate Routine</Text>
             </TouchableOpacity>
