@@ -13,8 +13,8 @@ const dietRouter = require('./routes/diet/diet');
 const workoutsRouter = require('./routes/workout/workouts');
 const exercisesRouter = require('./routes/workout/exercises');
 const runningRouter = require('./routes/running/running');
-const sessionRouter = require('./routes/workout/sessions')
-
+const runGoogleRouter = require('./routes/running/run-google');
+const sessionRouter = require('./routes/workout/sessions');
 const verifyToken = require('./middleware/verifyToken');
 
 const app = express();
@@ -31,6 +31,7 @@ app.use('/api/diet', verifyToken, dietRouter); // Diet routes
 app.use('/api/workouts', verifyToken, workoutsRouter); // Workout routes
 app.use('/api/exercises', exercisesRouter); // Public exercises route
 app.use('/api/running', verifyToken, runningRouter); // Running routes
+app.user('/api/run-google', verifyToken, runGoogleRouter); // google run (test)
 app.use('/api/workout-sessions', verifyToken, sessionRouter); // Workout session routes
 
 app.listen(port, '0.0.0.0', () => {
