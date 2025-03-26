@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Button } from 'react-native';
-import { getWorkout } from '../../apiService'; // Ensure we fetch all data directly from the backend
+import { getWorkout, createWorkoutSession, endWorkoutSession } from '../../apiService'; // Ensure we fetch all data directly from the backend
 import Icon from 'react-native-vector-icons/AntDesign';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import MaterialCommunityIcons
 
@@ -23,6 +23,9 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [orderedExerciseIds, setOrderedExerciseIds] = useState<string[]>([]); // New state for ordered exercise IDs
+  const [sessionId, setSessionId] = useState<string | null>(null); // Track session ID
+  const [timer, setTimer] = useState(0); // Timer state
+  const [isSessionActive, setIsSessionActive] = useState(false); // Track session status
 
   const fetchWorkoutDetails = async () => {
     try {
@@ -48,6 +51,59 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   useEffect(() => {
     navigation.setParams({ orderedExerciseIds: getOrderedExerciseIds() }); // Pass the order back to navigation params
   }, [workout]);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isSessionActive) {
+      interval = setInterval(() => setTimer((prev) => prev + 1), 1000); // Increment timer every second
+    }
+    return () => clearInterval(interval); // Cleanup interval on unmount
+  }, [isSessionActive]);
+
+  useEffect(() => {
+    if (route.params?.startRoutine && !isSessionActive) {
+      console.log('Starting routine automatically...');
+      setSessionId(route.params.sessionId); // Set sessionId from navigation params
+      setIsSessionActive(true); // Mark session as active
+    }
+  }, [route.params?.startRoutine]);
+
+  useEffect(() => {
+    if (route.params?.startRoutine && route.params?.sessionId && !isSessionActive) {
+      console.log('Starting routine automatically...');
+      setSessionId(route.params.sessionId); // Set sessionId from navigation params
+      setIsSessionActive(true); // Mark session as active
+    }
+  }, [route.params?.startRoutine, route.params?.sessionId]);
+
+  const handleStartRoutine = async () => {
+    try {
+      const response = await createWorkoutSession(workoutId); // Start session
+      setSessionId(response.sessionId);
+      setIsSessionActive(true);
+    } catch (error) {
+      console.error('Error starting workout session:', error);
+    }
+  };
+
+  const handleFinishRoutine = async () => {
+    try {
+      if (sessionId) {
+        await endWorkoutSession(sessionId, 'completed'); // End session
+        setIsSessionActive(false);
+        setTimer(0);
+        setSessionId(null);
+      }
+    } catch (error) {
+      console.error('Error finishing workout session:', error);
+    }
+  };
+
+  const formatTime = (time: number) => {
+    const minutes = Math.floor(time / 60).toString().padStart(2, '0');
+    const seconds = (time % 60).toString().padStart(2, '0');
+    return `${minutes}:${seconds}`;
+  };
 
   if (loading) {
     return (
@@ -80,7 +136,11 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       </TouchableOpacity>
       <View style={styles.container}>
         <Text style={styles.title}>{workout.name}</Text>
-        <TouchableOpacity style={styles.startRoutineButton} onPress={() => console.log('Start Routine pressed')}>
+        <TouchableOpacity
+          style={styles.startRoutineButton}
+          onPress={handleStartRoutine}
+          disabled={isSessionActive} // Disable button if session is active
+        >
           <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
           <Text style={styles.startRoutineButtonText}>Start Routine</Text>
         </TouchableOpacity>
@@ -111,6 +171,14 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>}
         />
       </View>
+      {isSessionActive && (
+        <View style={styles.bottomBar}>
+          <Text style={styles.timerText}>{`Time: ${formatTime(timer)}`}</Text>
+          <TouchableOpacity style={styles.finishButton} onPress={handleFinishRoutine}>
+            <Text style={styles.finishButtonText}>Finish Routine</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -205,6 +273,36 @@ const styles = StyleSheet.create({
     color: '#3D8E33',
     flex: 1,
     textAlign: 'center',
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0, 
+    right: 0,
+    backgroundColor: '#3D8E33',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 21,
+  },
+  timerText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 17,
+    left: 20,
+    bottom: 7,
+  },
+  finishButton: {
+    backgroundColor: '#FFFFFF',
+    padding: 10,
+    borderRadius: 5,
+    right: 20,
+    bottom: 7,
+  },
+  finishButtonText: {
+    color: '#3D8E33',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

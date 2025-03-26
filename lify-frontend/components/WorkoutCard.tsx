@@ -7,9 +7,10 @@ interface WorkoutCardProps {
   preview: string | undefined;
   onPress: () => void;
   onDelete: () => void;
+  onStartRoutine?: () => Promise<void>; 
 }
 
-const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete }) => {
+const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete, onStartRoutine }) => {
   return (
     <TouchableOpacity style={styles.card} onPress={onPress}>
       <View style={styles.cardHeader}>
@@ -22,7 +23,10 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
         <Text style={styles.cardPreview} numberOfLines={1} ellipsizeMode="tail">
           {preview ? String(preview) : 'No preview available'}
         </Text>
-        <TouchableOpacity style={styles.startButton} onPress={onPress}>
+        <TouchableOpacity
+          style={styles.startButton}
+          onPress={onStartRoutine} // Use the onStartRoutine prop for the button
+        >
           <Text style={styles.startButtonText}>Start Routine</Text>
         </TouchableOpacity>
       </View>

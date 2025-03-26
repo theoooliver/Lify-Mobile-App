@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
-import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail } from '../../apiService'; // Adjust the path if necessary
+import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail, createWorkoutSession } from '../../apiService'; // Adjust the path if necessary
 import { auth } from '../../firebaseConfig'; // Import Firebase auth
 import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
@@ -99,6 +99,16 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     navigation.navigate('WorkoutDetail', { workoutId, orderedExerciseIds });
   };
 
+  const handleStartRoutine = async (workoutId: string) => {
+    try {
+      const response = await createWorkoutSession(workoutId); // Create a new workout session
+      navigation.navigate('WorkoutDetail', { workoutId, startRoutine: true, sessionId: response.sessionId }); // Pass sessionId
+    } catch (error) {
+      console.error('Error starting workout session:', error);
+      Alert.alert('Error', 'Failed to start the workout session. Please try again.');
+    }
+  };
+
   const handleSearch = (query: string) => {
     setSearchQuery(query);
     if (query.trim() === '') {
@@ -176,6 +186,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                   ],
                   { cancelable: true }
                 )}
+                onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
               />
             )}
             keyboardShouldPersistTaps="handled"
