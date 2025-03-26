@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
+import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
 import { auth } from '../firebaseConfig'; // Import Firebase auth
 import { signInWithEmailAndPassword } from 'firebase/auth'; // Import signInWithEmailAndPassword
 import { setAuthToken } from '../apiService'; // Import setAuthToken
@@ -120,7 +120,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.ViewContent}>
         <Text style={styles.title}>Welcome to Lify</Text>

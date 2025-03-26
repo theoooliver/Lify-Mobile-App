@@ -92,61 +92,30 @@ router.post('/', async (req, res) => {
 // Duplicate a workout with numbered suffixes if duplicates exist
 router.post('/:workoutId/duplicate', async (req, res) => {
   try {
-    const uid = req.userId;
     const { workoutId } = req.params;
+    const uid = req.userId;
 
-    // Reference to the original workout
-    const originalWorkoutRef = db
+    // Fetch the original workout
+    const workoutDoc = await db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(workoutId);
+      .doc(workoutId)
+      .get();
 
-    const originalWorkoutDoc = await originalWorkoutRef.get();
-    if (!originalWorkoutDoc.exists) {
+    if (!workoutDoc.exists) {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
-    // Get the original workout data
-    const originalWorkoutData = originalWorkoutDoc.data();
-    const baseName = originalWorkoutData.name;
-    
-    // Query for workouts that have the same base name or baseName with a suffix
-    const snapshot = await db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .where('name', '>=', baseName)
-      .where('name', '<=', baseName + '\uf8ff')
-      .get();
-
-    // Determine the highest suffix already used
-    let maxSuffix = 0;
-    snapshot.docs.forEach(doc => {
-      const docName = doc.data().name;
-      // If name is exactly equal to the base, treat it as having suffix 0 (the original)
-      if (docName === baseName) {
-        maxSuffix = Math.max(maxSuffix, 0);
-      } else {
-        // Use a regex to match names like "Back (1)", "Back (2)", etc.
-        const regex = new RegExp(`^${baseName} \\((\\d+)\\)$`);
-        const match = docName.match(regex);
-        if (match) {
-          const suffix = parseInt(match[1], 10);
-          maxSuffix = Math.max(maxSuffix, suffix);
-        }
-      }
-    });
-
-    // Create the new workout name with an incremented suffix
-    const newWorkoutName = `${baseName} (${maxSuffix + 1})`;
+    const originalWorkoutData = workoutDoc.data();
+    const { exercises: _, ...baseWorkoutData } = originalWorkoutData;
 
     // Create a new workout document
     const newWorkoutRef = db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(); // Auto-generate new workout ID
+      .doc();
 
     const newWorkoutData = {
       ...originalWorkoutData,
@@ -157,7 +126,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     await newWorkoutRef.set(newWorkoutData);
 
     // Duplicate the exercises subcollection
-    const originalExercisesSnapshot = await originalWorkoutRef.collection('exercises').get();
+    const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
     const batch = db.batch();
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
@@ -165,14 +134,21 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     });
     await batch.commit();
 
-    res.status(201).json({
-      message: 'Workout duplicated successfully.',
-      newWorkoutId: newWorkoutRef.id,
-      newWorkoutData,
+    // Fetch exercise preview for the duplicated workout
+    const exercisePreview = originalExercisesSnapshot.docs.map((doc) => ({
+      id: doc.id,
+      name: doc.data().name,
+    }));
+
+    console.log('Workout duplicated successfully:', { id: newWorkoutRef.id }); // Debug log
+    res.status(201).json({ 
+      id: newWorkoutRef.id, 
+      ...newWorkoutData, 
+      exercisePreview // Include exercise preview in the response
     });
   } catch (error) {
     console.error('Error duplicating workout:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to duplicate workout' });
   }
 });
 
@@ -385,7 +361,6 @@ router.get('/search', async (req, res) => {
   }
 });
 
-
 // Delete an exercise from a workout
 router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {
   try {
@@ -431,6 +406,7 @@ router.delete('/:workoutId', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
+    // Delete all exercises in the workout
     const exercisesRef = workoutRef.collection('exercises');
     const exercisesSnapshot = await exercisesRef.get();
     const batch = db.batch();
@@ -441,12 +417,13 @@ router.delete('/:workoutId', async (req, res) => {
 
     await batch.commit();
 
+    // Delete the workout document
     await workoutRef.delete();
 
     res.status(200).json({ message: 'Workout and all exercises deleted successfully.' });
   } catch (error) {
-    console.error('Error deleting workout:', error);
-    res.status(500).json({ error: error.message });
+    console.error('Error deleting workout:', error); // Log the error for debugging
+    res.status(500).json({ error: 'Failed to delete workout. Please try again later.' });
   }
 });
 

@@ -1,12 +1,12 @@
 import React from 'react';
 import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
+import Icon from 'react-native-vector-icons/FontAwesome';
 
 const RunningMain = ({ navigation }: { navigation: any }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.container}>
         <Text style={styles.text}>Running Screen</Text>

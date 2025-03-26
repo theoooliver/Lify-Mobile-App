@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Alert, Platform } from 'react-native';
-import { getWorkouts, getExercises, createWorkout, deleteWorkout, getWorkoutDetail, createWorkoutSession } from '../../apiService'; // Adjust the path if necessary
-import { auth } from '../../firebaseConfig'; // Import Firebase auth
-import Icon from 'react-native-vector-icons/AntDesign'; // Import the AntDesign icon set
-import FontAwesome from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import the MaterialCommunityIcons icon set
-import WorkoutCard from '../../components/WorkoutCard'; // Import the WorkoutCard component
-import { useFocusEffect } from '@react-navigation/native'; // Import useFocusEffect
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import FontAwesome from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import Entypo from 'react-native-vector-icons/Entypo';
+import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout, getWorkout } from '../../apiService';
+import { auth } from '../../firebaseConfig';
+import WorkoutCard from '../../components/WorkoutCard';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface Workout {
   id: string;
@@ -30,6 +31,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredWorkouts, setFilteredWorkouts] = useState<Workout[]>([]);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [optionsModalVisible, setOptionsModalVisible] = useState(false); // Add state for modal visibility
 
   const fetchWorkouts = async () => {
     try {
@@ -109,6 +111,50 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
+  const handleDuplicateWorkout = async (workoutId: string) => {
+    try {
+      const baseUrl = 'https://lify-app-production.up.railway.app'; // Ensure the correct base URL
+      const url = `${baseUrl}/api/workouts/${workoutId}/duplicate`;
+      console.log('Sending duplicate request to:', url); // Debug log
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`, // Include the auth token
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Error response from server:', errorText); // Log server error
+        throw new Error(`Failed to duplicate workout: ${response.statusText}`);
+      }
+
+      const duplicatedWorkout = await response.json();
+      console.log('Duplicated workout:', duplicatedWorkout); // Debug log
+
+      // Copy the exercise preview from the original workout
+      const originalPreview = exercisePreviews[workoutId] || 'No exercises available';
+
+      // Add the duplicated workout to the state
+      const fullWorkoutDetails = await getWorkout(duplicatedWorkout.newWorkoutId);
+      setWorkouts((prevWorkouts) => [fullWorkoutDetails, ...prevWorkouts]);
+
+      // Add a delay before updating the exercise previews
+      setTimeout(() => {
+        setExercisePreviews((prev) => ({ ...prev, [duplicatedWorkout.newWorkoutId]: originalPreview }));
+      }, 30); // 500ms delay
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error('Error duplicating workout:', error.message); // Log error message
+      } else {
+        console.error('Error duplicating workout:', error); // Log unknown error
+      }
+      Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
+    }
+  };
+
   const handleSearch = (query: string) => {
     setSearchQuery(query);
     if (query.trim() === '') {
@@ -132,6 +178,11 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     setFilteredWorkouts(workouts); // Initialize filtered workouts with all workouts
   }, [workouts]);
 
+  const closeOptionsModal = () => {
+    console.log('Closing options modal...');
+    setOptionsModalVisible(false); // Ensure the state is updated
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -143,7 +194,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
-        <Icon name="leftsquareo" size={35} color="#3D8E33" />
+        <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
       <View style={styles.container}>
         <View style={styles.buttonRow}>
@@ -158,6 +209,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             <FontAwesome name="search" size={20} color="#FFFFFF" style={styles.icon} />
             <Text style={styles.exploreButtonText}>Explore</Text>
           </TouchableOpacity>
+          <Entypo name="dots-three-horizontal" size={20} color="#FFFFFF" style={styles.icon} />
         </View>
         {isSearchVisible && (
           <TextInput
@@ -168,41 +220,51 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             onChangeText={handleSearch}
           />
         )}
-        {filteredWorkouts.length > 0 ? (
-          <FlatList
-            data={filteredWorkouts}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <WorkoutCard
-                name={item.name}
-                preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
-                onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
-                onDelete={() => Alert.alert(
-                  'Delete Workout',
-                  'Are you sure you want to delete this workout?',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', onPress: () => handleDeleteWorkout(item.id) },
-                  ],
-                  { cancelable: true }
-                )}
-                onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-              />
-            )}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1 }}
-            style={{ flex: 1 }}
-            nestedScrollEnabled={true} // Enable nested scrolling for Android
-          />
-        ) : (
-          <Text style={styles.noWorkoutsText}>No workouts found.</Text>
-        )}
+        <View style={styles.flatListWrapper}>
+          {filteredWorkouts.length > 0 ? (
+            <FlatList
+              data={filteredWorkouts}
+              keyExtractor={(item) => item.id} // Ensure unique keys for each workout
+              renderItem={({ item }) => (
+                <WorkoutCard
+                  name={item.name}
+                  preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
+                  onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
+                  onDelete={() => handleDeleteWorkout(item.id)} // Directly call the deletion logic
+                  onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
+                  onDuplicate={() => handleDuplicateWorkout(item.id)} // Directly call the duplication logic
+                />
+              )}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ flexGrow: 1 }} // Ensure content stretches to fill available space
+              style={{ flex: 1 }} // Make FlatList cover the entire screen
+              nestedScrollEnabled={true} // Enable nested scrolling for Android
+            />
+          ) : (
+            <Text style={styles.noWorkoutsText}>No workouts found.</Text>
+          )}
+        </View>
       </View>
+      {optionsModalVisible && ( // Conditionally render the modal
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Options</Text>
+            {/* Add modal content here */}
+            <TouchableOpacity onPress={closeOptionsModal}>
+              <Text style={styles.modalButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  fullScreen: {
+    ...StyleSheet.absoluteFillObject, // Covers the entire screen, ignoring safe area insets
+    backgroundColor: "#FFFFFF",
+  },
   safeArea: {
     flex: 1,
     backgroundColor: "#FFFFFF",
@@ -374,6 +436,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     color: '#3D8E33',
+  },
+  flatListWrapper: {
+    flex: 1,
+    marginBottom: -100, // Ignore the bottom safe area insets
   },
 });
 
