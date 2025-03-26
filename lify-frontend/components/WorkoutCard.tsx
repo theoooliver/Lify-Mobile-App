@@ -53,8 +53,21 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
           <View style={styles.modalContent}>
             <Text style={styles.modalHeader}>{name}</Text>
             <TouchableOpacity style={styles.modalOption} onPress={() => {
-              toggleModal(); // Close the modal
-              onDuplicate(); // Trigger the duplicate routine action
+              Alert.alert(
+                'Duplicate Routine',
+                'Are you sure you want to duplicate this workout?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { 
+                    text: 'Duplicate', 
+                    onPress: () => {
+                      setIsModalVisible(false); // Close the modal only after confirming duplication
+                      onDuplicate(); // Trigger the duplicate routine action
+                    },
+                  },
+                ],
+                { cancelable: true }
+              );
             }}>
               <Ionicons name="duplicate-outline" size={20} color="#333" style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Duplicate Routine</Text>
@@ -63,7 +76,23 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
               <MaterialCommunityIcons name="file-document-edit-outline" size={20} color="#333" style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Edit Routine</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalOption} onPress={onDelete}>
+            <TouchableOpacity style={styles.modalOption} onPress={() => {
+              Alert.alert(
+                'Delete Workout',
+                'Are you sure you want to delete this workout?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { 
+                    text: 'Delete', 
+                    onPress: () => {
+                      setIsModalVisible(false); // Close the modal only after confirming deletion
+                      onDelete(); // Trigger the delete routine action
+                    },
+                  },
+                ],
+                { cancelable: true }
+              );
+            }}>
               <MaterialCommunityIcons name="delete-outline" size={20} color="#FF0000" style={styles.modalOptionIcon} />
               <Text style={[styles.modalOptionText, styles.deleteText]}>Delete Routine</Text>
             </TouchableOpacity>

@@ -240,32 +240,9 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 name={item.name}
                 preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
                 onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
-                onDelete={() => Alert.alert(
-                  'Delete Workout',
-                  'Are you sure you want to delete this workout?',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', onPress: () => handleDeleteWorkout(item.id) },
-                  ],
-                  { cancelable: true }
-                )}
+                onDelete={() => handleDeleteWorkout(item.id)} // Directly call the deletion logic
                 onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-                onDuplicate={() => Alert.alert(
-                  'Duplicate Routine',
-                  'Are you sure you want to duplicate this workout?',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { 
-                      text: 'Duplicate', 
-                      onPress: () => {
-                        console.log('Duplicate confirmed. Closing modal...'); // Debug log
-                        {closeOptionsModal}
-                        handleDuplicateWorkout(item.id); // Proceed with duplication
-                      },
-                    },
-                  ],
-                  { cancelable: true }
-                )}
+                onDuplicate={() => handleDuplicateWorkout(item.id)} // Directly call the duplication logic
               />
             )}
             keyboardShouldPersistTaps="handled"
