@@ -64,59 +64,58 @@ router.post('/', async (req, res) => {
 // Duplicate a workout
 router.post('/:workoutId/duplicate', async (req, res) => {
   try {
-    const uid = req.userId;
     const { workoutId } = req.params;
+    const uid = req.userId;
 
-    // Reference to the original workout
-    const originalWorkoutRef = db
+    // Fetch the original workout
+    const workoutDoc = await db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(workoutId);
+      .doc(workoutId)
+      .get();
 
-    const originalWorkoutDoc = await originalWorkoutRef.get();
-    if (!originalWorkoutDoc.exists) {
+    if (!workoutDoc.exists) {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
-    // Get the original workout data
-    const originalWorkoutData = originalWorkoutDoc.data();
+    const workoutData = workoutDoc.data();
 
-    // Create a new workout document
-    const newWorkoutRef = db
+    // Fetch the exercises for the workout
+    const exercisesSnapshot = await db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(); // Auto-generate a new workout ID
+      .doc(workoutId)
+      .collection('exercises')
+      .get();
 
+    const exercises = exercisesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+    // Create a new workout with the same details but a modified name
+    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
     const newWorkoutData = {
-      ...originalWorkoutData,
-      name: `${originalWorkoutData.name} (Copy)`, // Append "Copy" to the name
-      createdAt: new Date().toISOString(), // Set a new creation date
+      ...workoutData,
+      name: `${workoutData.name}(1)`, // Append "(1)" to the name
+      createdAt: new Date().toISOString(),
     };
 
     await newWorkoutRef.set(newWorkoutData);
 
-    // Duplicate exercises from the original workout
-    const originalExercisesRef = originalWorkoutRef.collection('exercises');
-    const exercisesSnapshot = await originalExercisesRef.get();
-
+    // Add the exercises to the new workout
     const batch = db.batch();
-    exercisesSnapshot.forEach((exerciseDoc) => {
-      const newExerciseRef = newWorkoutRef.collection('exercises').doc(); // Auto-generate a new exercise ID
-      batch.set(newExerciseRef, exerciseDoc.data()); // Copy exercise data
+    exercises.forEach((exercise) => {
+      const newExerciseRef = newWorkoutRef.collection('exercises').doc();
+      batch.set(newExerciseRef, exercise);
     });
 
     await batch.commit();
 
-    res.status(201).json({
-      message: 'Workout duplicated successfully.',
-      newWorkoutId: newWorkoutRef.id,
-      newWorkoutData,
-    });
+    // Include the new workout ID in the response
+    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData, exercises });
   } catch (error) {
     console.error('Error duplicating workout:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to duplicate workout' });
   }
 });
 
@@ -328,63 +327,6 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// Duplicate a workout
-router.post('/:workoutId/duplicate', async (req, res) => {
-  try {
-    const { workoutId } = req.params;
-    const uid = req.userId;
-
-    // Fetch the original workout
-    const workoutDoc = await db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .doc(workoutId)
-      .get();
-
-    if (!workoutDoc.exists) {
-      return res.status(404).json({ error: 'Workout not found' });
-    }
-
-    const workoutData = workoutDoc.data();
-
-    // Fetch the exercises for the workout
-    const exercisesSnapshot = await db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .doc(workoutId)
-      .collection('exercises')
-      .get();
-
-    const exercises = exercisesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-
-    // Create a new workout with the same details but a modified name
-    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
-    const newWorkoutData = {
-      ...workoutData,
-      name: `${workoutData.name}(1)`, // Append "(1)" to the name
-      createdAt: new Date().toISOString(),
-    };
-
-    await newWorkoutRef.set(newWorkoutData);
-
-    // Add the exercises to the new workout
-    const batch = db.batch();
-    exercises.forEach((exercise) => {
-      const newExerciseRef = newWorkoutRef.collection('exercises').doc();
-      batch.set(newExerciseRef, exercise);
-    });
-
-    await batch.commit();
-
-    res.status(201).json({ id: newWorkoutRef.id, ...newWorkoutData, exercises });
-  } catch (error) {
-    console.error('Error duplicating workout:', error);
-    res.status(500).json({ error: 'Failed to duplicate workout' });
-  }
-});
-
 // Delete an exercise from a workout
 router.delete('/:workoutId/exercises/:exerciseId', async (req, res) => {
   try {
@@ -430,6 +372,7 @@ router.delete('/:workoutId', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
+    // Delete all exercises in the workout
     const exercisesRef = workoutRef.collection('exercises');
     const exercisesSnapshot = await exercisesRef.get();
     const batch = db.batch();
@@ -440,12 +383,13 @@ router.delete('/:workoutId', async (req, res) => {
 
     await batch.commit();
 
+    // Delete the workout document
     await workoutRef.delete();
 
     res.status(200).json({ message: 'Workout and all exercises deleted successfully.' });
   } catch (error) {
-    console.error('Error deleting workout:', error);
-    res.status(500).json({ error: error.message });
+    console.error('Error deleting workout:', error); // Log the error for debugging
+    res.status(500).json({ error: 'Failed to delete workout. Please try again later.' });
   }
 });
 
