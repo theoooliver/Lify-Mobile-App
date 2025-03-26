@@ -79,32 +79,36 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
-    // Get the original workout data
+    // Get the original workout data.
+    // If you stored exercises as a separate subcollection, you may want to exclude any "exercises" field in the main doc.
     const originalWorkoutData = originalWorkoutDoc.data();
+    // Remove exercises if accidentally stored on the workout doc
+    const { exercises: _, ...baseWorkoutData } = originalWorkoutData;
 
-    // Create a new workout document
+    // Create a new workout document with a new ID.
     const newWorkoutRef = db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(); // Auto-generate a new workout ID
+      .doc(); // Auto-generated new workout ID
 
+    // Construct new workout data with a modified name and new creation date.
     const newWorkoutData = {
-      ...originalWorkoutData,
-      name: `${originalWorkoutData.name} (Copy)`, // Append "Copy" to the name
-      createdAt: new Date().toISOString(), // Set a new creation date
+      ...baseWorkoutData,
+      name: `${baseWorkoutData.name} (Copy)`,
+      createdAt: new Date().toISOString(),
     };
 
     await newWorkoutRef.set(newWorkoutData);
 
-    // Duplicate exercises from the original workout
-    const originalExercisesRef = originalWorkoutRef.collection('exercises');
-    const exercisesSnapshot = await originalExercisesRef.get();
-
+    // Duplicate the exercises subcollection
+    const originalExercisesSnapshot = await originalWorkoutRef.collection('exercises').get();
     const batch = db.batch();
-    exercisesSnapshot.forEach((exerciseDoc) => {
-      const newExerciseRef = newWorkoutRef.collection('exercises').doc(); // Auto-generate a new exercise ID
-      batch.set(newExerciseRef, exerciseDoc.data()); // Copy exercise data
+
+    originalExercisesSnapshot.forEach((doc) => {
+      // Create a new document in the new workout's exercises subcollection.
+      const newExerciseRef = newWorkoutRef.collection('exercises').doc();
+      batch.set(newExerciseRef, doc.data());
     });
 
     await batch.commit();
