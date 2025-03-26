@@ -16,7 +16,6 @@ const extractUserId = (req, res, next) => {
 // Apply the middleware to all routes
 router.use(extractUserId);
 
-// Create a new workout and store exercises in a subcollection
 router.post('/', async (req, res) => {
   const { name, exercises } = req.body; // exercises is an array of objects
   const userId = req.userId;
@@ -27,41 +26,64 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Name and exercises are required' });
   }
 
-  try {    
-
+  try {
     // Get a reference to the user's workouts collection
     const workoutsCollectionRef = db.collection('users').doc(userId).collection('workouts');
-    const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
 
-    // Prepare the workout data
+    // Query existing workouts with a name similar to the one provided
+    const snapshot = await workoutsCollectionRef
+      .where('name', '>=', name)
+      .where('name', '<=', name + '\uf8ff')
+      .get();
+
+    // Determine if there are any workouts with the same base name and find the highest suffix number
+    let maxSuffix = 0;
+    snapshot.docs.forEach(doc => {
+      const docName = doc.data().name;
+      if (docName === name) {
+        maxSuffix = Math.max(maxSuffix, 0);
+      } else {
+        // Look for names that match the pattern "name (number)"
+        const regex = new RegExp(`^${name} \\((\\d+)\\)$`);
+        const match = docName.match(regex);
+        if (match) {
+          const suffix = parseInt(match[1], 10);
+          maxSuffix = Math.max(maxSuffix, suffix);
+        }
+      }
+    });
+
+    // Compute the new workout name
+    const newWorkoutName = maxSuffix === 0 ? name : `${name} (${maxSuffix + 1})`;
+
+    // Create a new workout document with the new workout name
+    const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
     const workoutData = {
-      name,
+      name: newWorkoutName,
       createdAt: new Date().toISOString(),
     };
 
-    // Save the workout document
     await workoutRef.set(workoutData);
 
-    // Save exercises as subcollection
+    // Save exercises as a subcollection
     const exercisesCollectionRef = workoutRef.collection('exercises');
     const batch = db.batch();
-
     exercises.forEach((exercise) => {
       const exerciseRef = exercisesCollectionRef.doc(); // Auto-generate exercise ID
-      batch.set(exerciseRef, exercise); // Add exercise to batch
+      batch.set(exerciseRef, exercise);
     });
-
     await batch.commit();
 
-    console.log('Workout created:', { id: workoutRef.id, name, exercises });
-    res.status(201).json({ id: workoutRef.id, name, exercises });
+    console.log('Workout created:', { id: workoutRef.id, name: newWorkoutName, exercises });
+    res.status(201).json({ id: workoutRef.id, name: newWorkoutName, exercises });
   } catch (error) {
     console.error('Error creating workout:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// Duplicate a workout
+
+// Duplicate a workout with numbered suffixes if duplicates exist
 router.post('/:workoutId/duplicate', async (req, res) => {
   try {
     const uid = req.userId;
@@ -79,24 +101,51 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
-    // Get the original workout data.
-    // If you stored exercises as a separate subcollection, you may want to exclude any "exercises" field in the main doc.
+    // Get the original workout data
     const originalWorkoutData = originalWorkoutDoc.data();
-    // Remove exercises if accidentally stored on the workout doc
-    const { exercises: _, ...baseWorkoutData } = originalWorkoutData;
+    const baseName = originalWorkoutData.name;
+    
+    // Query for workouts that have the same base name or baseName with a suffix
+    const snapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .where('name', '>=', baseName)
+      .where('name', '<=', baseName + '\uf8ff')
+      .get();
 
-    // Create a new workout document with a new ID.
+    // Determine the highest suffix already used
+    let maxSuffix = 0;
+    snapshot.docs.forEach(doc => {
+      const docName = doc.data().name;
+      // If name is exactly equal to the base, treat it as having suffix 0 (the original)
+      if (docName === baseName) {
+        maxSuffix = Math.max(maxSuffix, 0);
+      } else {
+        // Use a regex to match names like "Back (1)", "Back (2)", etc.
+        const regex = new RegExp(`^${baseName} \\((\\d+)\\)$`);
+        const match = docName.match(regex);
+        if (match) {
+          const suffix = parseInt(match[1], 10);
+          maxSuffix = Math.max(maxSuffix, suffix);
+        }
+      }
+    });
+
+    // Create the new workout name with an incremented suffix
+    const newWorkoutName = `${baseName} (${maxSuffix + 1})`;
+
+    // Create a new workout document
     const newWorkoutRef = db
       .collection('users')
       .doc(uid)
       .collection('workouts')
-      .doc(); // Auto-generated new workout ID
+      .doc(); // Auto-generate new workout ID
 
-    // Construct new workout data with a modified name and new creation date.
     const newWorkoutData = {
-      ...baseWorkoutData,
-      name: `${baseWorkoutData.name} (Copy)`,
-      createdAt: new Date().toISOString(),
+      ...originalWorkoutData,
+      name: newWorkoutName,
+      createdAt: new Date().toISOString(), // Use new creation timestamp
     };
 
     await newWorkoutRef.set(newWorkoutData);
@@ -104,13 +153,10 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     // Duplicate the exercises subcollection
     const originalExercisesSnapshot = await originalWorkoutRef.collection('exercises').get();
     const batch = db.batch();
-
     originalExercisesSnapshot.forEach((doc) => {
-      // Create a new document in the new workout's exercises subcollection.
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
       batch.set(newExerciseRef, doc.data());
     });
-
     await batch.commit();
 
     res.status(201).json({
@@ -123,6 +169,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
 
 // Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
