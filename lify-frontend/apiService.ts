@@ -178,3 +178,40 @@ export const getWorkoutDetail = async (workoutId: string) => {
     throw error;
   }
 };
+
+export const createWorkoutSession = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    const response = await axios.post(
+      `https://lify-app-production.up.railway.app/api/workout-sessions/${workoutId}/session`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    console.error('Error creating workout session:', error);
+    throw error;
+  }
+};
+
+export const endWorkoutSession = async (sessionId: string, status: 'completed' | 'discarded') => {
+  try {
+    const token = await getAuthToken();
+    await axios.put(
+      `https://lify-app-production.up.railway.app/api/workout-sessions/session/${sessionId}/end`,
+      { status },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+  } catch (error) {
+    console.error('Error ending workout session:', error);
+    throw error;
+  }
+};
