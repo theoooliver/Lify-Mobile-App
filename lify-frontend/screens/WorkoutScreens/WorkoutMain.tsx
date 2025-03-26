@@ -220,28 +220,30 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             onChangeText={handleSearch}
           />
         )}
-        {filteredWorkouts.length > 0 ? (
-          <FlatList
-            data={filteredWorkouts}
-            keyExtractor={(item) => item.id} // Ensure unique keys for each workout
-            renderItem={({ item }) => (
-              <WorkoutCard
-                name={item.name}
-                preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
-                onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
-                onDelete={() => handleDeleteWorkout(item.id)} // Directly call the deletion logic
-                onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-                onDuplicate={() => handleDuplicateWorkout(item.id)} // Directly call the duplication logic
-              />
-            )}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1 }}
-            style={{ flex: 1 }}
-            nestedScrollEnabled={true} // Enable nested scrolling for Android
-          />
-        ) : (
-          <Text style={styles.noWorkoutsText}>No workouts found.</Text>
-        )}
+        <View style={styles.flatListWrapper}>
+          {filteredWorkouts.length > 0 ? (
+            <FlatList
+              data={filteredWorkouts}
+              keyExtractor={(item) => item.id} // Ensure unique keys for each workout
+              renderItem={({ item }) => (
+                <WorkoutCard
+                  name={item.name}
+                  preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
+                  onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
+                  onDelete={() => handleDeleteWorkout(item.id)} // Directly call the deletion logic
+                  onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
+                  onDuplicate={() => handleDuplicateWorkout(item.id)} // Directly call the duplication logic
+                />
+              )}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ flexGrow: 1 }} // Ensure content stretches to fill available space
+              style={{ flex: 1 }} // Make FlatList cover the entire screen
+              nestedScrollEnabled={true} // Enable nested scrolling for Android
+            />
+          ) : (
+            <Text style={styles.noWorkoutsText}>No workouts found.</Text>
+          )}
+        </View>
       </View>
       {optionsModalVisible && ( // Conditionally render the modal
         <View style={styles.modalContainer}>
@@ -259,6 +261,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 };
 
 const styles = StyleSheet.create({
+  fullScreen: {
+    ...StyleSheet.absoluteFillObject, // Covers the entire screen, ignoring safe area insets
+    backgroundColor: "#FFFFFF",
+  },
   safeArea: {
     flex: 1,
     backgroundColor: "#FFFFFF",
@@ -430,6 +436,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     color: '#3D8E33',
+  },
+  flatListWrapper: {
+    flex: 1,
+    marginBottom: -100, // Ignore the bottom safe area insets
   },
 });
 
