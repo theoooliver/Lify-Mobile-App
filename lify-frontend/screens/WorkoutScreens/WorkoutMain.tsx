@@ -139,7 +139,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
       // Add the duplicated workout to the state
       const fullWorkoutDetails = await getWorkout(duplicatedWorkout.newWorkoutId);
-      setWorkouts((prevWorkouts) => [...prevWorkouts, fullWorkoutDetails]);
+      setWorkouts((prevWorkouts) => [fullWorkoutDetails, ...prevWorkouts]);
 
       // Add a delay before updating the exercise previews
       setTimeout(() => {
