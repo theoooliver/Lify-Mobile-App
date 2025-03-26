@@ -30,33 +30,38 @@ router.post('/', async (req, res) => {
     // Get a reference to the user's workouts collection
     const workoutsCollectionRef = db.collection('users').doc(userId).collection('workouts');
 
-    // Query existing workouts with a name similar to the one provided
+    // Query existing workouts that have names starting with the base name
     const snapshot = await workoutsCollectionRef
       .where('name', '>=', name)
       .where('name', '<=', name + '\uf8ff')
       .get();
 
-    // Determine if there are any workouts with the same base name and find the highest suffix number
-    let maxSuffix = 0;
-    snapshot.docs.forEach(doc => {
-      const docName = doc.data().name;
-      if (docName === name) {
-        maxSuffix = Math.max(maxSuffix, 0);
-      } else {
-        // Look for names that match the pattern "name (number)"
-        const regex = new RegExp(`^${name} \\((\\d+)\\)$`);
-        const match = docName.match(regex);
-        if (match) {
-          const suffix = parseInt(match[1], 10);
-          maxSuffix = Math.max(maxSuffix, suffix);
+    let newWorkoutName;
+    if (snapshot.empty) {
+      // No workout with this name exists, so use the base name
+      newWorkoutName = name;
+    } else {
+      let maxSuffix = 0;
+      let baseNameExists = false;
+      snapshot.docs.forEach(doc => {
+        const docName = doc.data().name;
+        if (docName === name) {
+          baseNameExists = true;
+        } else {
+          // Match names like "Back (1)", "Back (2)", etc.
+          const regex = new RegExp(`^${name} \\((\\d+)\\)$`);
+          const match = docName.match(regex);
+          if (match) {
+            const suffix = parseInt(match[1], 10);
+            maxSuffix = Math.max(maxSuffix, suffix);
+          }
         }
-      }
-    });
+      });
+      // If the base name exists, we add a suffix. Otherwise, we can leave it as is.
+      newWorkoutName = baseNameExists ? `${name} (${maxSuffix + 1 || 1})` : name;
+    }
 
-    // Compute the new workout name
-    const newWorkoutName = maxSuffix === 0 ? name : `${name} (${maxSuffix + 1})`;
-
-    // Create a new workout document with the new workout name
+    // Create a new workout document with the newWorkoutName
     const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
     const workoutData = {
       name: newWorkoutName,
@@ -65,13 +70,15 @@ router.post('/', async (req, res) => {
 
     await workoutRef.set(workoutData);
 
-    // Save exercises as a subcollection
+    // Save exercises as a subcollection using a batch write
     const exercisesCollectionRef = workoutRef.collection('exercises');
     const batch = db.batch();
+
     exercises.forEach((exercise) => {
       const exerciseRef = exercisesCollectionRef.doc(); // Auto-generate exercise ID
       batch.set(exerciseRef, exercise);
     });
+
     await batch.commit();
 
     console.log('Workout created:', { id: workoutRef.id, name: newWorkoutName, exercises });
@@ -81,7 +88,6 @@ router.post('/', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
-
 
 // Duplicate a workout with numbered suffixes if duplicates exist
 router.post('/:workoutId/duplicate', async (req, res) => {
