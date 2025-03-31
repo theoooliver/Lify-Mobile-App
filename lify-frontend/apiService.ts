@@ -234,3 +234,5 @@ export const duplicateWorkout = async (workoutId: string) => {
     throw error;
   }
 };
+
+export { axios };

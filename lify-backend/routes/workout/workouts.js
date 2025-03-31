@@ -108,14 +108,33 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     }
 
     const originalWorkoutData = workoutDoc.data();
-    const { exercises: _, ...baseWorkoutData } = originalWorkoutData;
+
+    // Generate a new workout name
+    const workoutsCollectionRef = db.collection('users').doc(uid).collection('workouts');
+    const snapshot = await workoutsCollectionRef
+      .where('name', '>=', originalWorkoutData.name)
+      .where('name', '<=', originalWorkoutData.name + '\uf8ff')
+      .get();
+
+    let newWorkoutName;
+    if (snapshot.empty) {
+      newWorkoutName = originalWorkoutData.name;
+    } else {
+      let maxSuffix = 0;
+      snapshot.docs.forEach((doc) => {
+        const docName = doc.data().name;
+        const regex = new RegExp(`^${originalWorkoutData.name} \\((\\d+)\\)$`);
+        const match = docName.match(regex);
+        if (match) {
+          const suffix = parseInt(match[1], 10);
+          maxSuffix = Math.max(maxSuffix, suffix);
+        }
+      });
+      newWorkoutName = `${originalWorkoutData.name} (${maxSuffix + 1 || 1})`;
+    }
 
     // Create a new workout document
-    const newWorkoutRef = db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .doc();
+    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
 
     const newWorkoutData = {
       ...originalWorkoutData,
