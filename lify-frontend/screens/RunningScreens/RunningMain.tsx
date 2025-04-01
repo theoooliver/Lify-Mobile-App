@@ -52,6 +52,10 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
           <Text style={styles.buttonText}>Open Map</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('RunningHistoryScreen')}>
+          <Text style={styles.buttonText}>View History</Text>
+        </TouchableOpacity>
+
         <Text style={styles.subtitle}>Add a Run</Text>
         <TextInput
           style={styles.input}
