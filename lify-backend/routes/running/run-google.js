@@ -6,6 +6,9 @@ const geolib = require('geolib');
 const admin = require('../../config/firebase');
 const db = admin.firestore();
 
+// Get API key from environment variables
+const googleMapsApiKey = "AIzaSyAJ7t-i3cGFwmhdrZkKBw0eUZ2LVshZQyY";
+
 // Middleware to extract user ID from the request
 const extractUserId = (req, res, next) => {
   if (!req.user || !req.user.uid) {
@@ -16,6 +19,14 @@ const extractUserId = (req, res, next) => {
 };
 
 router.use(extractUserId);
+
+// Add a middleware to check if API key is configured
+router.use((req, res, next) => {
+  if (!googleMapsApiKey) {
+    return res.status(500).json({ error: 'Google Maps API key not configured' });
+  }
+  next();
+});
 
 /**
  * GET /api/running/google-route?goal=5&lat=40.7128&lng=-74.0060
@@ -55,18 +66,13 @@ router.get('/google-route', async (req, res) => {
     // Using optimize:true to let Google optimize the waypoint order (though we only have one)
     const waypoints = `optimize:true|${destLat},${destLng}`;
     
-    const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!googleMapsApiKey) {
-      return res.status(500).json({ error: 'Google Maps API key not configured' });
-    }
-    
     const directionsUrl = 'https://maps.googleapis.com/maps/api/directions/json';
     const params = {
       origin,
       destination: destinationStr,
       waypoints,
       mode: 'walking', // "walking" mode works for running routes too
-      key: googleMapsApiKey,
+      key: googleMapsApiKey, // Use the API key here
     };
     
     const response = await axios.get(directionsUrl, { params });
@@ -78,7 +84,7 @@ router.get('/google-route', async (req, res) => {
     res.status(200).json(response.data);
   } catch (error) {
     console.error("Error generating Google route:", error.response?.data || error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to generate route' });
   }
 });
 

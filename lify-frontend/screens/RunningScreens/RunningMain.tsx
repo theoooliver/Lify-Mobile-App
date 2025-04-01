@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
-import { axios } from '../../apiService'; // Adjust the path to your API service
+import { axios } from '../../apiService'; // Adjust path as needed
 import { auth } from '../../firebaseConfig';
 
 const RunningMain = ({ navigation }: { navigation: any }) => {
   const [distance, setDistance] = useState('');
   const [duration, setDuration] = useState('');
-  const [route, setRoute] = useState(''); // This could be a JSON string of coordinates
+  const [route, setRoute] = useState(''); // Expecting a JSON string (array of coordinates)
 
   const handleAddRun = async () => {
     if (!distance || !duration || !route) {
@@ -16,10 +16,12 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
     }
 
     try {
-      const token = await auth.currentUser?.getIdToken(); // Get Firebase auth token
+      const token = await auth.currentUser?.getIdToken();
+      // Convert the route string to JSON
+      const parsedRoute = JSON.parse(route);
       const response = await axios.post(
         'https://lify-app-production.up.railway.app/api/run-google/add-run',
-        { distance, duration, route: JSON.parse(route) }, // Parse route as JSON
+        { distance, duration, route: parsedRoute },
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -46,10 +48,7 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
       <View style={styles.container}>
         <Text style={styles.title}>Running Section</Text>
 
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => navigation.navigate('RunningMap')}
-        >
+        <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('RunningMap')}>
           <Text style={styles.buttonText}>Open Map</Text>
         </TouchableOpacity>
 
@@ -70,7 +69,7 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
         />
         <TextInput
           style={styles.input}
-          placeholder='Route (JSON: [{"latitude": 0, "longitude": 0}])'
+          placeholder='Route (JSON: [{"latitude": 40.7128, "longitude": -74.0060}, ...])'
           value={route}
           onChangeText={setRoute}
         />

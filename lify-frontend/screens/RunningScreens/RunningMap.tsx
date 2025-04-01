@@ -3,8 +3,10 @@ import { SafeAreaView, View, Text, StyleSheet, Alert } from 'react-native';
 import MapView, { Marker, Polyline, Region } from 'react-native-maps';
 import axios from 'axios';
 import * as Location from 'expo-location';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import { auth } from '../../firebaseConfig'; // Add this import at the top
 
-const RunningMap = () => {
+const RunningMap = ({ navigation }: { navigation: any }) => {
   const [region, setRegion] = useState<Region | null>(null);
   const [route, setRoute] = useState<{ latitude: number; longitude: number }[]>([]);
   const [goal] = useState(5); // Default goal in km
@@ -31,8 +33,19 @@ const RunningMap = () => {
 
   const fetchRoute = async (lat: number, lng: number) => {
     try {
-      const response = await axios.get(`https://lify-app-production.up.railway.app/api/run-google/google-route`, {
+      // Get the Firebase auth token
+      const token = await auth.currentUser?.getIdToken();
+      
+      if (!token) {
+        Alert.alert('Authentication Error', 'Please sign in again.');
+        return;
+      }
+      
+      const response = await axios.get('https://lify-app-production.up.railway.app/api/run-google/google-route', {
         params: { goal, lat, lng },
+        headers: {
+          Authorization: `Bearer ${token}` // Add the token to the request headers
+        }
       });
 
       if (!response.data.routes || response.data.routes.length === 0) {
@@ -44,7 +57,11 @@ const RunningMap = () => {
       const decodedPoints = decodePolyline(encodedPolyline);
       setRoute(decodedPoints);
     } catch (error) {
-      console.error('Error fetching route:', error);
+      if (axios.isAxiosError(error)) {
+        console.error('Error fetching route:', error.response?.data || error.message);
+      } else {
+        console.error('Error fetching route:', error);
+      }
       Alert.alert('Error', 'Failed to fetch route');
     }
   };
