@@ -60,10 +60,12 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const fetchLastSessionData = async () => {
     try {
       setLoadingLastSession(true);
+      console.log('Attempting to fetch last session data for workout:', workoutId);
       const lastSession = await getLastCompletedSession(workoutId);
+      
       // Only set data if we got something back
       if (lastSession) {
-        console.log('Found last session data:', lastSession);
+        console.log('Successfully retrieved last session data:', lastSession);
         setLastSessionData(lastSession);
       } else {
         console.log('No previous sessions found for this workout');

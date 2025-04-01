@@ -331,21 +331,9 @@ export const getLastCompletedSession = async (workoutId: string) => {
     const baseUrl = 'https://lify-app-production.up.railway.app';
     const url = `${baseUrl}/api/workout-sessions/last-completed/${workoutId}`;
     
-    console.log(`[DEBUG] Calling last-completed API for workout: ${workoutId}`);
+    console.log(`Calling last-completed API for workout: ${workoutId}`);
     
-    // Try calling the diagnostic endpoint first if issues persist
-    try {
-      const diagUrl = `${baseUrl}/api/workout-sessions/diagnostic/${workoutId}`;
-      const diagResponse = await axios.get(diagUrl, {
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        }
-      });
-      console.log(`[DEBUG] Diagnostic endpoint response:`, diagResponse.data);
-    } catch (diagError) {
-      console.error('[DEBUG] Diagnostic endpoint failed:', diagError);
-    }
+    // Remove the diagnostic endpoint call since it's not needed anymore
     
     const response = await axios.get(url, {
       headers: {
@@ -360,7 +348,7 @@ export const getLastCompletedSession = async (workoutId: string) => {
 
     // Handle non-200 responses
     if (response.status !== 200) {
-      console.log(`[DEBUG] Non-200 response: ${response.status}`, response.data);
+      console.log(`Non-200 response: ${response.status}`, response.data);
       if (response.status === 404) {
         console.log('No previous session found for this workout');
         return null;
@@ -368,12 +356,13 @@ export const getLastCompletedSession = async (workoutId: string) => {
       throw new Error(`API returned status ${response.status}: ${JSON.stringify(response.data)}`);
     }
 
+    console.log('Successfully retrieved last session data');
     return response.data;
   } catch (error) {
     console.error('Error fetching last completed session:', error);
     // Additional debugging info for network errors
     if (axios.isAxiosError(error)) {
-      console.error('[DEBUG] Request details:', {
+      console.error('Request details:', {
         url: error.config?.url,
         method: error.config?.method,
         status: error.response?.status,
