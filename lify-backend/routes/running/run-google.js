@@ -29,7 +29,7 @@ router.use((req, res, next) => {
 });
 
 /**
- * GET /api/running/google-route?goal=5&lat=40.7128&lng=-74.0060
+ * GET /api/run-google/google-route?goal=5&lat=40.7128&lng=-74.0060
  * Generates an out-and-back running route using Google Maps Directions API.
  */
 router.get('/google-route', async (req, res) => {
@@ -46,24 +46,23 @@ router.get('/google-route', async (req, res) => {
       return res.status(400).json({ error: 'Invalid goal, lat, or lng values' });
     }
     
-    // Calculate a destination point using geolib.
-    // For an out-and-back route, we compute a destination half the goal distance away.
+    // Generate a random bearing for route variety (instead of always using 90/east)
+    const randomBearing = Math.floor(Math.random() * 360);
+    
+    // Calculate a destination point using geolib
     const goalDistanceMeters = goalKm * 1000;
     const destination = geolib.computeDestinationPoint(
       { latitude: startLat, longitude: startLng },
-      goalDistanceMeters / 2,  // half the goal distance
-      90                      // bearing: 90 degrees (east)
+      goalDistanceMeters / 2,  // half the goal distance for out-and-back
+      randomBearing            // random direction for variety
     );
     
     const destLat = destination.latitude;
     const destLng = destination.longitude;
     
-    // Prepare parameters for Google Directions API.
-    // For an out-and-back route, origin and destination are the same,
-    // and we include the computed destination as a waypoint.
+    // Prepare parameters for Google Directions API
     const origin = `${startLat},${startLng}`;
     const destinationStr = origin;
-    // Using optimize:true to let Google optimize the waypoint order (though we only have one)
     const waypoints = `optimize:true|${destLat},${destLng}`;
     
     const directionsUrl = 'https://maps.googleapis.com/maps/api/directions/json';
@@ -71,14 +70,33 @@ router.get('/google-route', async (req, res) => {
       origin,
       destination: destinationStr,
       waypoints,
-      mode: 'walking', // "walking" mode works for running routes too
-      key: googleMapsApiKey, // Use the API key here
+      mode: 'walking',       // "walking" mode works for running routes
+      alternatives: true,    // Get alternative routes when possible
+      avoid: 'highways',     // Avoid highways for better running experience 
+      key: googleMapsApiKey,
     };
     
     const response = await axios.get(directionsUrl, { params });
     
     if (response.data.status !== "OK") {
       return res.status(500).json({ error: `Google Directions API error: ${response.data.status}` });
+    }
+    
+    // Validate if route distance matches requested goal
+    if (response.data.routes && response.data.routes.length > 0) {
+      const routeDistanceMeters = response.data.routes[0].legs.reduce(
+        (total, leg) => total + leg.distance.value, 0
+      );
+      const routeDistanceKm = routeDistanceMeters / 1000;
+      
+      console.log(`Route distance: ${routeDistanceKm.toFixed(2)}km, Goal: ${goalKm}km`);
+      
+      // If route is significantly different from goal
+      if (Math.abs(routeDistanceKm - goalKm) > goalKm * 0.3) {
+        console.log(`Warning: Route distance (${routeDistanceKm.toFixed(2)}km) differs from goal (${goalKm}km)`);
+        // Add warning to response (client can display this if needed)
+        response.data.warning = `Route distance (${routeDistanceKm.toFixed(2)}km) differs from requested goal (${goalKm}km)`;
+      }
     }
     
     res.status(200).json(response.data);
@@ -89,38 +107,39 @@ router.get('/google-route', async (req, res) => {
 });
 
 /**
- * POST /api/running/add-run
- * Adds a running session for the authenticated user.
- * Expected payload:
- * {
- *   "distance": <number>,      // in kilometers
- *   "duration": <number>,      // in minutes
- *   "route": [ { "latitude": number, "longitude": number }, ... ]
- * }
+ * GET /api/run-google/geocode?address=Central Park
+ * Converts an address to coordinates using Google Maps Geocoding API.
  */
-router.post('/add-run', async (req, res) => {
-  const uid = req.userId;
-  const { distance, duration, route } = req.body;
-  
-  if (!distance || !duration || !route) {
-    return res.status(400).json({ error: 'Missing required fields: distance, duration, or route' });
-  }
-  
+router.get('/geocode', async (req, res) => {
   try {
-    const runData = {
-      distance, // kilometers
-      duration, // minutes
-      route,    // array of coordinate objects
-      createdAt: new Date().toISOString(),
+    const { address } = req.query;
+    
+    if (!address) {
+      return res.status(400).json({ error: 'Address parameter is required' });
+    }
+    
+    const geocodeUrl = 'https://maps.googleapis.com/maps/api/geocode/json';
+    const params = {
+      address,
+      key: googleMapsApiKey
     };
     
-    const runRef = db.collection('users').doc(uid).collection('runs').doc();
-    await runRef.set(runData);
+    const response = await axios.get(geocodeUrl, { params });
     
-    res.status(201).json({ id: runRef.id, ...runData });
+    if (response.data.status !== "OK" || !response.data.results[0]) {
+      return res.status(404).json({ error: 'Address not found' });
+    }
+    
+    const location = response.data.results[0].geometry.location;
+    
+    res.status(200).json({
+      lat: location.lat,
+      lng: location.lng,
+      formattedAddress: response.data.results[0].formatted_address
+    });
   } catch (error) {
-    console.error("Error adding run:", error);
-    res.status(500).json({ error: error.message });
+    console.error('Error geocoding address:', error);
+    res.status(500).json({ error: 'Failed to geocode address' });
   }
 });
 

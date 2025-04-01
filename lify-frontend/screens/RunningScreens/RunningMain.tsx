@@ -1,81 +1,57 @@
-import React, { useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import { axios } from '../../apiService'; // Adjust path as needed
-import { auth } from '../../firebaseConfig';
+import React from 'react';
+import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import Icon from 'react-native-vector-icons/FontAwesome5';
 
 const RunningMain = ({ navigation }: { navigation: any }) => {
-  const [distance, setDistance] = useState('');
-  const [duration, setDuration] = useState('');
-  const [route, setRoute] = useState(''); // Expecting a JSON string (array of coordinates)
-
-  const handleAddRun = async () => {
-    if (!distance || !duration || !route) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
-
-    try {
-      const token = await auth.currentUser?.getIdToken();
-      // Convert the route string to JSON
-      const parsedRoute = JSON.parse(route);
-      const response = await axios.post(
-        'https://lify-app-production.up.railway.app/api/run-google/add-run',
-        { distance, duration, route: parsedRoute },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
-
-      Alert.alert('Success', 'Run added successfully');
-      setDistance('');
-      setDuration('');
-      setRoute('');
-    } catch (error) {
-      console.error('Error adding run:', error);
-      Alert.alert('Error', 'Failed to add run');
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
         <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
+      
       <View style={styles.container}>
-        <Text style={styles.title}>Running Section</Text>
-
-        <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('RunningMap')}>
-          <Text style={styles.buttonText}>Open Map</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.subtitle}>Add a Run</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Distance (km)"
-          value={distance}
-          onChangeText={setDistance}
-          keyboardType="numeric"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Duration (minutes)"
-          value={duration}
-          onChangeText={setDuration}
-          keyboardType="numeric"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder='Route (JSON: [{"latitude": 40.7128, "longitude": -74.0060}, ...])'
-          value={route}
-          onChangeText={setRoute}
-        />
-        <TouchableOpacity style={styles.addButton} onPress={handleAddRun}>
-          <Text style={styles.buttonText}>Add Run</Text>
-        </TouchableOpacity>
+        <Text style={styles.title}>Running</Text>
+        <View style={styles.imageContainer}>
+          <Icon 
+            name="running"
+            size={80}
+            color="#3D8E33"
+            />
+        </View>
+        
+        <View style={styles.buttonContainer}>
+          <TouchableOpacity 
+            style={[styles.button, styles.primaryButton]} 
+            onPress={() => navigation.navigate('RunningSessionScreen')}
+          >
+            <Icon name="play" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+            <Text style={styles.buttonText}>Start Running</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.button} 
+            onPress={() => navigation.navigate('RunningMap')}
+          >
+            <Icon name="route" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+            <Text style={styles.buttonText}>Generate Route</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.button} 
+            onPress={() => navigation.navigate('RunningHistoryScreen')}
+          >
+            <Icon name="history" size={22} color="#FFFFFF" style={styles.buttonIcon} />
+            <Text style={styles.buttonText}>View History</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.infoContainer}>
+          <Text style={styles.infoTitle}><Icon name="info-circle" size={24} color="#3D8E33" /> Track Your Progress</Text>
+          <Text style={styles.infoText}>
+            Start a run to track your distance, pace, calories burned and route.
+            Your data will be saved automatically when you finish.
+          </Text>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -88,50 +64,84 @@ const styles = StyleSheet.create({
   },
   backButton: {
     position: 'absolute',
-    top: 70,
-    left: 30,
+    top: 60,
+    left: 20,
     zIndex: 1,
+    padding: 10,
   },
   container: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
+    paddingTop: 100,
     paddingHorizontal: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: 32,
     fontWeight: 'bold',
     marginBottom: 20,
+    color: '#333',
   },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 30,
-    marginBottom: 10,
+  imageContainer: {
+    width: 150,
+    height: 150,
+    marginBottom: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8f8f8',
+    borderRadius: 75,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'contain',
+  },
+  buttonContainer: {
+    width: '100%',
+    marginBottom: 30,
   },
   button: {
     backgroundColor: '#3D8E33',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 20,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
-  addButton: {
-    backgroundColor: '#3D8E33',
-    padding: 15,
-    borderRadius: 10,
-    marginTop: 20,
+  primaryButton: {
+    backgroundColor: '#2E7D32',
+    paddingVertical: 18,
+  },
+  buttonIcon: {
+    marginRight: 10,
   },
   buttonText: {
     color: '#FFFFFF',
     fontSize: 18,
+    fontWeight: '600',
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 5,
+  infoContainer: {
     padding: 10,
+    paddingBottom: 20,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 10,
     width: '100%',
-    marginBottom: 15,
+  },
+  infoTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 10,
+    color: '#333',
+  },
+  infoText: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#555',
   },
 });
 
