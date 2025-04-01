@@ -129,4 +129,37 @@ router.get('/sessions', async (req, res) => {
   }
 });
 
+// Get the last completed workout session for a specific workout
+router.get('/last-completed/:workoutId', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+
+    // Query the most recent completed session for this workout
+    const snapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workoutSessions')
+      .where('workoutId', '==', workoutId)
+      .where('status', '==', 'completed')
+      .orderBy('completedAt', 'desc')
+      .limit(1)
+      .get();
+
+    if (snapshot.empty) {
+      return res.status(404).json({ message: 'No completed sessions found for this workout' });
+    }
+
+    const sessionData = snapshot.docs[0].data();
+    
+    res.status(200).json({
+      id: snapshot.docs[0].id,
+      ...sessionData
+    });
+  } catch (error) {
+    console.error('Error fetching last completed session:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;

@@ -241,4 +241,107 @@ export const duplicateWorkout = async (workoutId: string) => {
   }
 };
 
+export const updateWorkoutSession = async (sessionId: string, progressData: any) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}`; // Updated path to match backend
+    
+    const response = await axios.put(
+      url,
+      progressData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Failed to update workout session: ${response.statusText}`);
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error('Error updating workout session:', error);
+    throw error;
+  }
+};
+
+// Complete a workout session and save final data
+export const completeWorkoutSession = async (sessionId: string, sessionData: any) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}/end`; // Updated path to match backend
+    
+    const response = await axios.put(
+      url,
+      { ...sessionData, status: 'completed' },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Failed to complete workout session: ${response.statusText}`);
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error('Error completing workout session:', error);
+    throw error;
+  }
+};
+
+// Get workout session history
+export const getWorkoutSessionHistory = async () => {
+  try {
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/history`;
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to get workout session history: ${response.statusText}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error getting workout session history:', error);
+    throw error;
+  }
+};
+
+// Get the last completed workout session for a specific workout
+export const getLastCompletedSession = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/last-completed/${workoutId}`;
+    
+    const response = await axios.get(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching last completed session:', error);
+    return null; // Return null instead of throwing to handle the case when there's no previous session
+  }
+};
+
 export { axios };

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Button } from 'react-native';
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { getWorkout, createWorkoutSession, endWorkoutSession } from '../../apiService'; // Ensure we fetch all data directly from the backend
+import { getWorkout, createWorkoutSession, endWorkoutSession, getLastCompletedSession } from '../../apiService';
+import WorkoutSession from '../../components/WorkoutSession';
 
 interface Set {
   id: string;
@@ -13,30 +14,61 @@ interface Set {
 interface Exercise {
   id: string;
   name: string;
-  sets: number; // Updated to store the chosen number of sets
-  reps: number; // Updated to store the chosen number of reps
-  weight?: number; // Optional property to store the weight
+  sets: number;
+  reps: number;
+  weight?: number;
+}
+
+interface LastSessionData {
+  exerciseProgress: {
+    exerciseId: string;
+    sets: {
+      reps: number;
+      weight: number;
+    }[];
+    completed: boolean;
+  }[];
+  completedAt: string;
 }
 
 const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) => {
   const { workoutId } = route.params;
   const [workout, setWorkout] = useState<{ name: string, exercises: Exercise[] } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [orderedExerciseIds, setOrderedExerciseIds] = useState<string[]>([]); // New state for ordered exercise IDs
-  const [sessionId, setSessionId] = useState<string | null>(null); // Track session ID
-  const [timer, setTimer] = useState(0); // Timer state
-  const [isSessionActive, setIsSessionActive] = useState(false); // Track session status
+  const [orderedExerciseIds, setOrderedExerciseIds] = useState<string[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [timer, setTimer] = useState(0);
+  const [isSessionActive, setIsSessionActive] = useState(false);
+  const [lastSessionData, setLastSessionData] = useState<LastSessionData | null>(null);
+  const [loadingLastSession, setLoadingLastSession] = useState(false);
 
   const fetchWorkoutDetails = async () => {
     try {
       console.log('Fetching workout with ID:', workoutId);
-      const workoutData = await getWorkout(workoutId); // Fetch all data directly from the backend
-      setWorkout(workoutData); // Use the backend response as-is
-      setOrderedExerciseIds(workoutData.exercises.map((exercise: Exercise) => exercise.id)); // Store the order of exercises
+      const workoutData = await getWorkout(workoutId);
+      setWorkout(workoutData);
+      setOrderedExerciseIds(workoutData.exercises.map((exercise: Exercise) => exercise.id));
+      
+      await fetchLastSessionData();
     } catch (error) {
       console.error('Error fetching workout details:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchLastSessionData = async () => {
+    try {
+      setLoadingLastSession(true);
+      const lastSession = await getLastCompletedSession(workoutId);
+      if (lastSession) {
+        console.log('Found last session data:', lastSession);
+        setLastSessionData(lastSession);
+      }
+    } catch (error) {
+      console.error('Error fetching last session data:', error);
+    } finally {
+      setLoadingLastSession(false);
     }
   };
 
@@ -45,40 +77,40 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   }, [workoutId]);
 
   const getOrderedExerciseIds = () => {
-    return workout?.exercises.map((exercise) => exercise.id) || []; // Extract exercise IDs in the displayed order
+    return workout?.exercises.map((exercise) => exercise.id) || [];
   };
 
   useEffect(() => {
-    navigation.setParams({ orderedExerciseIds: getOrderedExerciseIds() }); // Pass the order back to navigation params
+    navigation.setParams({ orderedExerciseIds: getOrderedExerciseIds() });
   }, [workout]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isSessionActive) {
-      interval = setInterval(() => setTimer((prev) => prev + 1), 1000); // Increment timer every second
+      interval = setInterval(() => setTimer((prev) => prev + 1), 1000);
     }
-    return () => clearInterval(interval); // Cleanup interval on unmount
+    return () => clearInterval(interval);
   }, [isSessionActive]);
 
   useEffect(() => {
     if (route.params?.startRoutine && !isSessionActive) {
       console.log('Starting routine automatically...');
-      setSessionId(route.params.sessionId); // Set sessionId from navigation params
-      setIsSessionActive(true); // Mark session as active
+      setSessionId(route.params.sessionId);
+      setIsSessionActive(true);
     }
   }, [route.params?.startRoutine]);
 
   useEffect(() => {
     if (route.params?.startRoutine && route.params?.sessionId && !isSessionActive) {
       console.log('Starting routine automatically...');
-      setSessionId(route.params.sessionId); // Set sessionId from navigation params
-      setIsSessionActive(true); // Mark session as active
+      setSessionId(route.params.sessionId);
+      setIsSessionActive(true);
     }
   }, [route.params?.startRoutine, route.params?.sessionId]);
 
   const handleStartRoutine = async () => {
     try {
-      const response = await createWorkoutSession(workoutId); // Start session
+      const response = await createWorkoutSession(workoutId);
       setSessionId(response.sessionId);
       setIsSessionActive(true);
     } catch (error) {
@@ -89,7 +121,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const handleFinishRoutine = async () => {
     try {
       if (sessionId) {
-        await endWorkoutSession(sessionId, 'completed'); // End session
+        await endWorkoutSession(sessionId, 'completed');
         setIsSessionActive(false);
         setTimer(0);
         setSessionId(null);
@@ -99,10 +131,31 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     }
   };
 
+  const handleCancelSession = async () => {
+    try {
+      if (sessionId) {
+        await endWorkoutSession(sessionId, 'discarded');
+        setIsSessionActive(false);
+        setTimer(0);
+        setSessionId(null);
+      }
+    } catch (error) {
+      console.error('Error canceling workout session:', error);
+    }
+  };
+
   const formatTime = (time: number) => {
     const minutes = Math.floor(time / 60).toString().padStart(2, '0');
     const seconds = (time % 60).toString().padStart(2, '0');
     return `${minutes}:${seconds}`;
+  };
+
+  const getLastSessionExerciseData = (exerciseId: string) => {
+    if (!lastSessionData) return null;
+    
+    return lastSessionData.exerciseProgress.find(
+      progress => progress.exerciseId === exerciseId
+    );
   };
 
   if (loading) {
@@ -129,6 +182,50 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     );
   }
 
+  if (isSessionActive && sessionId) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <TouchableOpacity style={styles.backButton} onPress={() => {
+          Alert.alert(
+            'Cancel Session',
+            'Your session will be canceled. Are you sure you want to exit?',
+            [
+              { text: 'No', style: 'cancel' },
+              { 
+                text: 'Yes', 
+                onPress: () => {
+                  handleCancelSession();
+                  navigation.goBack();
+                } 
+              }
+            ]
+          );
+        }}>
+          <Icon name="arrow-left" size={30} color="#3D8E33" />
+        </TouchableOpacity>
+        
+        <WorkoutSession
+          workoutId={workoutId}
+          sessionId={sessionId}
+          onComplete={() => {
+            setIsSessionActive(false);
+            setSessionId(null);
+            Alert.alert(
+              'Workout Complete',
+              'Great job! Your workout has been recorded.',
+              [{ text: 'OK', onPress: () => navigation.navigate('WorkoutMain') }]
+            );
+          }}
+          onCancel={() => {
+            handleCancelSession();
+            setIsSessionActive(false);
+            setSessionId(null);
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -136,10 +233,19 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       </TouchableOpacity>
       <View style={[styles.container, { paddingBottom: 0 }]}>
         <Text style={styles.title}>{workout.name}</Text>
+        
+        {lastSessionData && (
+          <View style={styles.lastSessionInfo}>
+            <Text style={styles.lastSessionText}>
+              Last completed: {new Date(lastSessionData.completedAt).toLocaleDateString()}
+            </Text>
+          </View>
+        )}
+        
         <TouchableOpacity
           style={styles.startRoutineButton}
           onPress={handleStartRoutine}
-          disabled={isSessionActive} // Disable button if session is active
+          disabled={isSessionActive}
         >
           <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
           <Text style={styles.startRoutineButtonText}>Start Routine</Text>
@@ -149,31 +255,53 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           {workout.exercises.length > 0 ? (
             <FlatList
               data={workout.exercises}
-              keyExtractor={(item) => item.id} // Ensure unique keys for exercises
-              renderItem={({ item }) => (
-                <View style={styles.exerciseItem}>
-                  <Text style={styles.exerciseText}>{item.name}</Text>
-                  <View style={styles.columnTitles}>
-                    <Text style={styles.columnTitleText}>Set</Text>
-                    <Text style={styles.columnTitleText}>Weight</Text>
-                    <Text style={styles.columnTitleText}>Reps</Text>
-                  </View>
-                  {Array.from({ length: item.sets }).map((_, index) => (
-                    <View key={index} style={styles.setRow}>
-                      <Text style={styles.setColumn}>{`${index + 1}`}</Text>
-                      <Text style={styles.setColumn}>{`${item.weight || '--'}`}</Text>
-                      <Text style={styles.setColumn}>{` ${item.reps}`}</Text>
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => {
+                const lastExerciseData = getLastSessionExerciseData(item.id);
+                
+                return (
+                  <View style={styles.exerciseItem}>
+                    <Text style={styles.exerciseText}>{item.name}</Text>
+                    
+                    <View style={styles.columnTitles}>
+                      <Text style={styles.columnTitleText}>Set</Text>
+                      <Text style={styles.columnTitleText}>Weight</Text>
+                      <Text style={styles.columnTitleText}>Reps</Text>
                     </View>
-                  ))}
-                </View>
-              )}
+                    
+                    {Array.from({ length: item.sets }).map((_, index) => {
+                      const prevSetData = lastExerciseData && lastExerciseData.sets[index];
+                      
+                      return (
+                        <View key={index} style={styles.setRow}>
+                          <Text style={styles.setColumn}>{`${index + 1}`}</Text>
+                          
+                          <View style={styles.valueColumn}>
+                            <Text style={styles.setColumn}>
+                              {item.weight || (prevSetData ? prevSetData.weight : '--')}
+                              {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.weight})</Text>}
+                            </Text>
+                          </View>
+                          
+                          <View style={styles.valueColumn}>
+                            <Text style={styles.setColumn}>
+                              {item.reps || (prevSetData ? prevSetData.reps : '--')}
+                              {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.reps})</Text>}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                );
+              }}
               style={{
                 flex: 1,
-                marginBottom: isSessionActive ? 60 : -50, // More negative margin when not in session
+                marginBottom: isSessionActive ? 60 : -50,
                 backgroundColor: '#fff',
               }}
               contentContainerStyle={{ 
-                paddingBottom: 30, // Increase padding bottom
+                paddingBottom: 30,
                 flexGrow: 1,
               }}
               showsVerticalScrollIndicator={false}
@@ -186,6 +314,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           )}
         </View>
       </View>
+      
       {isSessionActive && (
         <View style={styles.bottomBar}>
           <Text style={styles.timerText}>{`Time: ${formatTime(timer)}`}</Text>
@@ -200,7 +329,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
 
 const styles = StyleSheet.create({
   fullScreen: {
-    ...StyleSheet.absoluteFillObject, // Covers the entire screen, ignoring safe area insets
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: "#FFFFFF",
   },
   safeArea: {
@@ -253,7 +382,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#2E7D32', 
     padding: 5,
-    marginBottom: 10, // Added spacing below the exercise name
+    marginBottom: 10,
   },
   setRow: {
     flexDirection: 'row',
@@ -328,6 +457,25 @@ const styles = StyleSheet.create({
     color: '#3D8E33',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  lastSessionInfo: {
+    backgroundColor: '#f5f5f5',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  lastSessionText: {
+    fontSize: 14,
+    color: '#666',
+    fontStyle: 'italic',
+  },
+  valueColumn: {
+    flex: 1,
+  },
+  lastSessionValue: {
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
   },
 });
 
