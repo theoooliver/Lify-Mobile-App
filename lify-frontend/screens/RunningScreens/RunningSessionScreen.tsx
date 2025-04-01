@@ -76,7 +76,6 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
 
     return () => {
       subscription.remove();
-      // Rest of your cleanup...
     };
   }, [isActive, isInBackground]);
 
@@ -173,8 +172,9 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
     return deg * (Math.PI/180);
   };
 
-  // Add this function for better calorie calculation
+  // calorieCalc formula
   const calculateCalories = (distanceKm: number, durationSeconds: number) => {
+    // change - ask for user calories later
     const defaultWeightKg = 70; // Default weight in kg
     const MET = 8; // Metabolic Equivalent for running (varies by pace)
     const durationHours = durationSeconds / 3600;

@@ -94,6 +94,7 @@ const RunningHistoryScreen = ({ navigation }: RunningHistoryScreenProps) => {
   const renderItem = ({ item }: { item: RunActivity }) => (
     <TouchableOpacity 
       style={styles.activityCard}
+      // Detail screen to be added later - to be able to check the insights of a run. 
       onPress={() => navigation.navigate('RunningDetailScreen', { activityId: item.id })}
     >
       <View style={styles.cardHeader}>

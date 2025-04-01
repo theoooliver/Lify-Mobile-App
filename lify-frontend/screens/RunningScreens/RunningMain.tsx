@@ -33,7 +33,7 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
             onPress={() => navigation.navigate('RunningMap')}
           >
             <Icon name="route" size={22} color="#FFFFFF" style={styles.buttonIcon} />
-            <Text style={styles.buttonText}>Plan Route</Text>
+            <Text style={styles.buttonText}>Generate Route</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
@@ -46,7 +46,7 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
         </View>
         
         <View style={styles.infoContainer}>
-          <Text style={styles.infoTitle}>Track Your Progress</Text>
+          <Text style={styles.infoTitle}><Icon name="info-circle" size={24} color="#3D8E33" /> Track Your Progress</Text>
           <Text style={styles.infoText}>
             Start a run to track your distance, pace, calories burned and route.
             Your data will be saved automatically when you finish.
@@ -126,7 +126,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   infoContainer: {
-    padding: 20,
+    padding: 10,
+    paddingBottom: 20,
     backgroundColor: '#f5f5f5',
     borderRadius: 10,
     width: '100%',
