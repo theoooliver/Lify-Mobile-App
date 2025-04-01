@@ -209,7 +209,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
         <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingBottom: 0 }]}>
         <View style={styles.buttonRow}>
           <TouchableOpacity
             style={styles.createButton}
@@ -233,7 +233,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             onChangeText={handleSearch}
           />
         )}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
           {filteredWorkouts.length > 0 ? (
             <FlatList
               data={filteredWorkouts}
@@ -249,9 +249,17 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 />
               )}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ flexGrow: 1 }} // Ensure content stretches to fill available space
-              style={{ flex: 1 }} // Make FlatList cover the entire screen
-              nestedScrollEnabled={true} // Enable nested scrolling for Android
+              contentContainerStyle={{ 
+                paddingBottom: 30,  // Increase padding bottom
+                flexGrow: 1,
+              }}
+              style={{
+                flex: 1,
+                marginBottom: -50, // More negative margin to remove white space
+                backgroundColor: '#fff',
+              }}
+              showsVerticalScrollIndicator={false} // Change to false to hide the scroll bar
+              scrollEnabled={true} // Explicitly enable scrolling
             />
           ) : (
             <Text style={styles.noWorkoutsText}>No workouts found.</Text>
@@ -292,6 +300,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     paddingTop: 80, 
+    paddingBottom: 0,
     backgroundColor: '#fff',
   },
   loadingContainer: {
@@ -453,6 +462,12 @@ const styles = StyleSheet.create({
   flatListWrapper: {
     flex: 1,
     marginBottom: -100, // Ignore the bottom safe area insets
+  },
+  flatList: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#fff',
+    marginBottom: 0, // Ensure no margin at bottom
   },
 });
 

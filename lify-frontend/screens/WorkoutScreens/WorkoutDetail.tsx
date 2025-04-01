@@ -134,7 +134,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
         <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingBottom: 0 }]}>
         <Text style={styles.title}>{workout.name}</Text>
         <TouchableOpacity
           style={styles.startRoutineButton}
@@ -144,33 +144,46 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
           <Text style={styles.startRoutineButtonText}>Start Routine</Text>
         </TouchableOpacity>
-        <View style={styles.flatListWrapper}>
-          <FlatList
-            data={workout.exercises}
-            keyExtractor={(item) => item.id} // Ensure unique keys for exercises
-            renderItem={({ item }) => (
-              <View style={styles.exerciseItem}>
-                <Text style={styles.exerciseText}>{item.name}</Text>
-                <View style={styles.columnTitles}>
-                  <Text style={styles.columnTitleText}>Set</Text>
-                  <Text style={styles.columnTitleText}>Weight</Text>
-                  <Text style={styles.columnTitleText}>Reps</Text>
-                </View>
-                {Array.from({ length: item.sets }).map((_, index) => (
-                  <View key={index} style={styles.setRow}>
-                    <Text style={styles.setColumn}>{`${index + 1}`}</Text>
-                    <Text style={styles.setColumn}>{`${item.weight || '--'}`}</Text>
-                    <Text style={styles.setColumn}>{` ${item.reps}`}</Text>
+        
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+          {workout.exercises.length > 0 ? (
+            <FlatList
+              data={workout.exercises}
+              keyExtractor={(item) => item.id} // Ensure unique keys for exercises
+              renderItem={({ item }) => (
+                <View style={styles.exerciseItem}>
+                  <Text style={styles.exerciseText}>{item.name}</Text>
+                  <View style={styles.columnTitles}>
+                    <Text style={styles.columnTitleText}>Set</Text>
+                    <Text style={styles.columnTitleText}>Weight</Text>
+                    <Text style={styles.columnTitleText}>Reps</Text>
                   </View>
-                ))}
-              </View>
-            )}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1 }} // Ensure content stretches to fill available space
-            style={{ flex: 1 }} // Make FlatList cover the entire screen
-            nestedScrollEnabled={true} // Enable nested scrolling for Android
-            ListEmptyComponent={<Text style={styles.errorText}>No exercises found.</Text>}
-          />
+                  {Array.from({ length: item.sets }).map((_, index) => (
+                    <View key={index} style={styles.setRow}>
+                      <Text style={styles.setColumn}>{`${index + 1}`}</Text>
+                      <Text style={styles.setColumn}>{`${item.weight || '--'}`}</Text>
+                      <Text style={styles.setColumn}>{` ${item.reps}`}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+              style={{
+                flex: 1,
+                marginBottom: isSessionActive ? 60 : -50, // More negative margin when not in session
+                backgroundColor: '#fff',
+              }}
+              contentContainerStyle={{ 
+                paddingBottom: 30, // Increase padding bottom
+                flexGrow: 1,
+              }}
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={true}
+              keyboardShouldPersistTaps="handled"
+              removeClippedSubviews={false}
+            />
+          ) : (
+            <Text style={styles.errorText}>No exercises found.</Text>
+          )}
         </View>
       </View>
       {isSessionActive && (
@@ -204,6 +217,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     paddingTop: 80, 
+    paddingBottom: 0,
     backgroundColor: '#fff',
   },
   loadingContainer: {
@@ -221,9 +235,10 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     color: '#3D8E33',
   },
-  flatListWrapper: {
+  flatList: {
     flex: 1,
-    marginBottom: -200, // Ignore the bottom safe area insets
+    width: '100%',
+    backgroundColor: '#fff',
   },
   exerciseItem: {
     padding: 15,
