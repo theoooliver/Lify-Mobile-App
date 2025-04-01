@@ -142,7 +142,7 @@ router.get('/last-completed/:workoutId', async (req, res) => {
       .collection('workoutSessions')
       .where('workoutId', '==', workoutId)
       .where('status', '==', 'completed')
-      .orderBy('completedAt', 'desc')
+      .orderBy('endTime', 'desc')  // Changed from completedAt to endTime
       .limit(1)
       .get();
 
