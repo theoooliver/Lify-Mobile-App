@@ -113,43 +113,56 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   const handleDuplicateWorkout = async (workoutId: string) => {
     try {
-      const baseUrl = 'https://lify-app-production.up.railway.app'; // Ensure the correct base URL
+      console.log('Duplicating workout with ID:', workoutId);
+
+      const baseUrl = 'https://lify-app-production.up.railway.app';
       const url = `${baseUrl}/api/workouts/${workoutId}/duplicate`;
-      console.log('Sending duplicate request to:', url); // Debug log
+      console.log('Sending duplicate request to:', url);
 
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`, // Include the auth token
+          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
         },
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('Error response from server:', errorText); // Log server error
+        console.error('Error response from server:', errorText);
         throw new Error(`Failed to duplicate workout: ${response.statusText}`);
       }
 
       const duplicatedWorkout = await response.json();
-      console.log('Duplicated workout:', duplicatedWorkout); // Debug log
+      console.log('Duplicated workout:', duplicatedWorkout);
 
-      // Copy the exercise preview from the original workout
-      const originalPreview = exercisePreviews[workoutId] || 'No exercises available';
-
+      // Extract exercise preview directly from duplication response
+      const initialExerciseNames = (duplicatedWorkout.exercisePreview ?? [])
+        .map((exercise: any) => exercise.name)
+        .join(', ');
+      
+      const initialPreview = 
+        initialExerciseNames.length > 50
+          ? `${initialExerciseNames.slice(0, 47)}...`
+          : initialExerciseNames || 'No exercises available';
+      
       // Add the duplicated workout to the state
-      const fullWorkoutDetails = await getWorkout(duplicatedWorkout.newWorkoutId);
-      setWorkouts((prevWorkouts) => [fullWorkoutDetails, ...prevWorkouts]);
-
-      // Add a delay before updating the exercise previews
-      setTimeout(() => {
-        setExercisePreviews((prev) => ({ ...prev, [duplicatedWorkout.newWorkoutId]: originalPreview }));
-      }, 30); // 500ms delay
+      setWorkouts((prevWorkouts) => [duplicatedWorkout, ...prevWorkouts]);
+      
+      // Set the preview immediately from the duplication response
+      setExercisePreviews((prev) => ({ 
+        ...prev, 
+        [duplicatedWorkout.id]: initialPreview 
+      }));
+      
+      console.log(`Set preview for ${duplicatedWorkout.id} to: ${initialPreview}`);
+      
+      // No need for additional fetches - the duplication response has all we need
     } catch (error) {
       if (error instanceof Error) {
-        console.error('Error duplicating workout:', error.message); // Log error message
+        console.error('Error duplicating workout:', error.message);
       } else {
-        console.error('Error duplicating workout:', error); // Log unknown error
+        console.error('Error duplicating workout:', error);
       }
       Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
     }
@@ -220,7 +233,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             onChangeText={handleSearch}
           />
         )}
-        <View style={styles.flatListWrapper}>
+        <View style={{ flex: 1 }}>
           {filteredWorkouts.length > 0 ? (
             <FlatList
               data={filteredWorkouts}

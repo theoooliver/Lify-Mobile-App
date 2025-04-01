@@ -219,6 +219,7 @@ export const endWorkoutSession = async (sessionId: string, status: 'completed' |
 export const duplicateWorkout = async (workoutId: string) => {
   try {
     const token = await getAuthToken();
+    console.log('Duplicating workout with ID:', workoutId);
     const response = await axios.post(
       `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/duplicate`,
       {},
@@ -228,9 +229,14 @@ export const duplicateWorkout = async (workoutId: string) => {
         },
       }
     );
+    console.log('Duplicated workout response:', response.data);
     return response.data;
   } catch (error) {
-    console.error('Error duplicating workout:', error);
+    if (axios.isAxiosError(error) && error.response) {
+      console.error('Error response from server:', error.response.data);
+    } else {
+      console.error('Error duplicating workout:', error instanceof Error ? error.message : String(error));
+    }
     throw error;
   }
 };

@@ -31,9 +31,6 @@ function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={styles.safeArea}>
         <View style={styles.container}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Opening')}>
-            <Icon name="arrow-left" size={30} color="#3D8E33" />
-          </TouchableOpacity>
           <Image
             source={require('../assets/images/greenlify_logo.png')}
             resizeMode={"contain"}
