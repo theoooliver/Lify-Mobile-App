@@ -274,8 +274,9 @@ export const completeWorkoutSession = async (sessionId: string, sessionData: any
   try {
     const token = await getAuthToken();
     const baseUrl = 'https://lify-app-production.up.railway.app';
-    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}/end`; // Updated path to match backend
+    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}/end`;
     
+    // Don't need to add completedAt, use endTime already in sessionData
     const response = await axios.put(
       url,
       { ...sessionData, status: 'completed' },
@@ -330,17 +331,56 @@ export const getLastCompletedSession = async (workoutId: string) => {
     const baseUrl = 'https://lify-app-production.up.railway.app';
     const url = `${baseUrl}/api/workout-sessions/last-completed/${workoutId}`;
     
+    console.log(`[DEBUG] Calling last-completed API for workout: ${workoutId}`);
+    
+    // Try calling the diagnostic endpoint first if issues persist
+    try {
+      const diagUrl = `${baseUrl}/api/workout-sessions/diagnostic/${workoutId}`;
+      const diagResponse = await axios.get(diagUrl, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        }
+      });
+      console.log(`[DEBUG] Diagnostic endpoint response:`, diagResponse.data);
+    } catch (diagError) {
+      console.error('[DEBUG] Diagnostic endpoint failed:', diagError);
+    }
+    
     const response = await axios.get(url, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
+      validateStatus: function (status) {
+        return status < 500; // Resolve only if status code is less than 500
+      },
+      timeout: 10000 // 10 second timeout
     });
+
+    // Handle non-200 responses
+    if (response.status !== 200) {
+      console.log(`[DEBUG] Non-200 response: ${response.status}`, response.data);
+      if (response.status === 404) {
+        console.log('No previous session found for this workout');
+        return null;
+      }
+      throw new Error(`API returned status ${response.status}: ${JSON.stringify(response.data)}`);
+    }
 
     return response.data;
   } catch (error) {
     console.error('Error fetching last completed session:', error);
-    return null; // Return null instead of throwing to handle the case when there's no previous session
+    // Additional debugging info for network errors
+    if (axios.isAxiosError(error)) {
+      console.error('[DEBUG] Request details:', {
+        url: error.config?.url,
+        method: error.config?.method,
+        status: error.response?.status,
+        data: error.response?.data
+      });
+    }
+    return null;
   }
 };
 

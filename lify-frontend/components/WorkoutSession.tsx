@@ -228,11 +228,11 @@ const WorkoutSession = ({ workoutId, sessionId, onComplete, onCancel }: WorkoutS
       const endTime = new Date();
       const totalTimeSeconds = Math.floor((endTime.getTime() - sessionStartTime.getTime()) / 1000);
       
-      // Complete the session
+      // Complete the session - use endTime instead of completedAt
       await completeWorkoutSession(sessionId, {
         exerciseProgress,
         totalTime: totalTimeSeconds,
-        completedAt: endTime.toISOString()
+        endTime: endTime.toISOString()
       });
       
       Alert.alert('Success', 'Workout completed successfully!');

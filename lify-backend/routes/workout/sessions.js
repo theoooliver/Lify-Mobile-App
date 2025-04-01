@@ -74,7 +74,7 @@ router.put('/session/:sessionId/end', async (req, res) => {
   try {
     const uid = req.userId;
     const { sessionId } = req.params;
-    const { status } = req.body; // 'completed' or 'discarded'
+    const { status, exerciseProgress, totalTime } = req.body;
 
     if (!['completed', 'discarded'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status. Must be "completed" or "discarded".' });
@@ -93,15 +93,27 @@ router.put('/session/:sessionId/end', async (req, res) => {
 
     const sessionData = sessionDoc.data();
     const endTime = new Date().toISOString();
-    const duration = new Date(endTime).getTime() - new Date(sessionData.startTime).getTime();
+    const duration = totalTime || (new Date(endTime).getTime() - new Date(sessionData.startTime).getTime());
 
-    await sessionRef.update({
+    // Create the update object - remove completedAt
+    const updateData = {
       status,
       endTime,
-      duration, // Duration in milliseconds
-    });
+      duration
+    };
 
-    res.status(200).json({ message: `Workout session ${status} successfully.`, duration });
+    // Store exercise progress if provided and status is completed
+    if (status === 'completed' && exerciseProgress) {
+      updateData.exerciseProgress = exerciseProgress;
+    }
+
+    await sessionRef.update(updateData);
+
+    res.status(200).json({ 
+      message: `Workout session ${status} successfully.`, 
+      duration,
+      sessionId
+    });
   } catch (error) {
     console.error('Error ending workout session:', error);
     res.status(500).json({ error: error.message });
@@ -135,30 +147,124 @@ router.get('/last-completed/:workoutId', async (req, res) => {
     const uid = req.userId;
     const { workoutId } = req.params;
 
-    // Query the most recent completed session for this workout
-    const snapshot = await db
-      .collection('users')
-      .doc(uid)
-      .collection('workoutSessions')
-      .where('workoutId', '==', workoutId)
-      .where('status', '==', 'completed')
-      .orderBy('completedAt', 'desc')
-      .limit(1)
-      .get();
+    console.log(`[DIAGNOSTIC] Endpoint called with workoutId: ${workoutId}, user: ${uid}`);
 
-    if (snapshot.empty) {
-      return res.status(404).json({ message: 'No completed sessions found for this workout' });
+    // Validate workoutId
+    if (!workoutId || typeof workoutId !== 'string') {
+      console.log('Invalid workoutId provided:', workoutId);
+      return res.status(400).json({ message: 'Invalid workout ID' });
     }
 
-    const sessionData = snapshot.docs[0].data();
+    // Add a try block specifically for the Firestore query
+    try {
+      // Super simple and direct approach
+      const sessionsRef = db.collection('users').doc(uid).collection('workoutSessions');
+      
+      // First, verify the collection exists and is accessible
+      const collectionTest = await sessionsRef.limit(1).get();
+      console.log(`[DIAGNOSTIC] Collection access test: ${collectionTest.size} documents found`);
+      
+      // Get all sessions (with safety limit)
+      const snapshot = await sessionsRef.limit(100).get();
+      
+      if (snapshot.empty) {
+        console.log('[DIAGNOSTIC] No sessions found for user', uid);
+        return res.status(404).json({ message: 'No workout sessions found' });
+      }
+      
+      console.log(`[DIAGNOSTIC] Found ${snapshot.size} total sessions`);
+      
+      // Use a safer approach to finding the most recent session
+      let mostRecentSession = null;
+      let mostRecentTime = 0;
+      let matchingSessionsCount = 0;
+      
+      snapshot.forEach(doc => {
+        try {
+          const session = doc.data() || {};
+          const sessionId = doc.id;
+          
+          // Safely compare strings, handling potential undefined values
+          const sessionWorkoutId = String(session.workoutId || '');
+          const requestedWorkoutId = String(workoutId);
+          
+          if (sessionWorkoutId === requestedWorkoutId && session.status === 'completed') {
+            matchingSessionsCount++;
+            console.log(`[DIAGNOSTIC] Found matching session: ${sessionId}`);
+            
+            // Use endTime instead of completedAt for timestamp
+            let timestamp = 0;
+            try {
+              if (session.endTime) {
+                timestamp = new Date(session.endTime).getTime(); 
+              } else if (session.startTime) {
+                timestamp = new Date(session.startTime).getTime();
+              }
+            } catch (dateError) {
+              console.error(`[DIAGNOSTIC] Date parsing error for session ${sessionId}:`, dateError);
+              timestamp = 0;
+            }
+            
+            if (timestamp > 0 && timestamp > mostRecentTime) {
+              mostRecentTime = timestamp;
+              mostRecentSession = {
+                id: sessionId,
+                // Only include essential fields with safe defaults
+                workoutId: session.workoutId || workoutId,
+                exerciseProgress: Array.isArray(session.exerciseProgress) ? session.exerciseProgress : [],
+                endTime: session.endTime || new Date().toISOString(),
+                duration: session.duration || 0,
+                status: session.status || 'completed'
+              };
+            }
+          }
+        } catch (sessionError) {
+          // Skip problematic documents
+          console.error(`[DIAGNOSTIC] Error processing session ${doc.id}:`, sessionError);
+        }
+      });
+      
+      console.log(`[DIAGNOSTIC] Found ${matchingSessionsCount} matching completed sessions`);
+      
+      if (mostRecentSession) {
+        console.log(`[DIAGNOSTIC] Returning most recent session: ${mostRecentSession.id}`);
+        return res.status(200).json(mostRecentSession);
+      } else {
+        console.log(`[DIAGNOSTIC] No suitable completed sessions found for workout ${workoutId}`);
+        return res.status(404).json({ message: 'No completed sessions found for this workout' });
+      }
+    } catch (firestoreError) {
+      console.error('[DIAGNOSTIC] Firestore error:', firestoreError);
+      return res.status(500).json({ 
+        error: 'Database error occurred', 
+        details: firestoreError.message 
+      });
+    }
+  } catch (generalError) {
+    console.error('[DIAGNOSTIC] General error in endpoint:', generalError);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Simple diagnostic endpoint for testing
+router.get('/diagnostic/:workoutId', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
     
-    res.status(200).json({
-      id: snapshot.docs[0].id,
-      ...sessionData
+    console.log(`Diagnostic endpoint called for workout: ${workoutId}, user: ${uid}`);
+    
+    // Return simple response to verify endpoint is working
+    res.status(200).json({ 
+      status: 'success',
+      message: 'Diagnostic endpoint working correctly',
+      userId: uid,
+      workoutId: workoutId,
+      timestamp: new Date().toISOString()
     });
   } catch (error) {
-    console.error('Error fetching last completed session:', error);
-    res.status(500).json({ error: error.message });
+    console.error('Error in diagnostic endpoint:', error);
+    res.status(500).json({ error: 'Diagnostic error occurred' });
   }
 });
 

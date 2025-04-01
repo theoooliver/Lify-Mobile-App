@@ -28,7 +28,7 @@ interface LastSessionData {
     }[];
     completed: boolean;
   }[];
-  completedAt: string;
+  endTime: string; // Changed from completedAt to endTime
 }
 
 const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) => {
@@ -61,12 +61,17 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     try {
       setLoadingLastSession(true);
       const lastSession = await getLastCompletedSession(workoutId);
+      // Only set data if we got something back
       if (lastSession) {
         console.log('Found last session data:', lastSession);
         setLastSessionData(lastSession);
+      } else {
+        console.log('No previous sessions found for this workout');
+        setLastSessionData(null);
       }
     } catch (error) {
       console.error('Error fetching last session data:', error);
+      setLastSessionData(null);
     } finally {
       setLoadingLastSession(false);
     }
@@ -237,7 +242,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
         {lastSessionData && (
           <View style={styles.lastSessionInfo}>
             <Text style={styles.lastSessionText}>
-              Last completed: {new Date(lastSessionData.completedAt).toLocaleDateString()}
+              Last completed: {new Date(lastSessionData.endTime).toLocaleDateString()}
             </Text>
           </View>
         )}
