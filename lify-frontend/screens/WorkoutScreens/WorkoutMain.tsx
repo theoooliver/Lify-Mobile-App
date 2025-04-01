@@ -113,43 +113,56 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   const handleDuplicateWorkout = async (workoutId: string) => {
     try {
-      const baseUrl = 'https://lify-app-production.up.railway.app'; // Ensure the correct base URL
+      console.log('Duplicating workout with ID:', workoutId);
+
+      const baseUrl = 'https://lify-app-production.up.railway.app';
       const url = `${baseUrl}/api/workouts/${workoutId}/duplicate`;
-      console.log('Sending duplicate request to:', url); // Debug log
+      console.log('Sending duplicate request to:', url);
 
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`, // Include the auth token
+          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
         },
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('Error response from server:', errorText); // Log server error
+        console.error('Error response from server:', errorText);
         throw new Error(`Failed to duplicate workout: ${response.statusText}`);
       }
 
       const duplicatedWorkout = await response.json();
-      console.log('Duplicated workout:', duplicatedWorkout); // Debug log
+      console.log('Duplicated workout:', duplicatedWorkout);
 
-      // Copy the exercise preview from the original workout
-      const originalPreview = exercisePreviews[workoutId] || 'No exercises available';
-
+      // Extract exercise preview directly from duplication response
+      const initialExerciseNames = (duplicatedWorkout.exercisePreview ?? [])
+        .map((exercise: any) => exercise.name)
+        .join(', ');
+      
+      const initialPreview = 
+        initialExerciseNames.length > 50
+          ? `${initialExerciseNames.slice(0, 47)}...`
+          : initialExerciseNames || 'No exercises available';
+      
       // Add the duplicated workout to the state
-      const fullWorkoutDetails = await getWorkout(duplicatedWorkout.newWorkoutId);
-      setWorkouts((prevWorkouts) => [fullWorkoutDetails, ...prevWorkouts]);
-
-      // Add a delay before updating the exercise previews
-      setTimeout(() => {
-        setExercisePreviews((prev) => ({ ...prev, [duplicatedWorkout.newWorkoutId]: originalPreview }));
-      }, 30); // 500ms delay
+      setWorkouts((prevWorkouts) => [duplicatedWorkout, ...prevWorkouts]);
+      
+      // Set the preview immediately from the duplication response
+      setExercisePreviews((prev) => ({ 
+        ...prev, 
+        [duplicatedWorkout.id]: initialPreview 
+      }));
+      
+      console.log(`Set preview for ${duplicatedWorkout.id} to: ${initialPreview}`);
+      
+      // No need for additional fetches - the duplication response has all we need
     } catch (error) {
       if (error instanceof Error) {
-        console.error('Error duplicating workout:', error.message); // Log error message
+        console.error('Error duplicating workout:', error.message);
       } else {
-        console.error('Error duplicating workout:', error); // Log unknown error
+        console.error('Error duplicating workout:', error);
       }
       Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
     }
@@ -196,7 +209,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
         <Icon name="arrow-left" size={30} color="#3D8E33" />
       </TouchableOpacity>
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingBottom: 0 }]}>
         <View style={styles.buttonRow}>
           <TouchableOpacity
             style={styles.createButton}
@@ -220,7 +233,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             onChangeText={handleSearch}
           />
         )}
-        <View style={styles.flatListWrapper}>
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
           {filteredWorkouts.length > 0 ? (
             <FlatList
               data={filteredWorkouts}
@@ -236,9 +249,17 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 />
               )}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ flexGrow: 1 }} // Ensure content stretches to fill available space
-              style={{ flex: 1 }} // Make FlatList cover the entire screen
-              nestedScrollEnabled={true} // Enable nested scrolling for Android
+              contentContainerStyle={{ 
+                paddingBottom: 30,  // Increase padding bottom
+                flexGrow: 1,
+              }}
+              style={{
+                flex: 1,
+                marginBottom: -50, // More negative margin to remove white space
+                backgroundColor: '#fff',
+              }}
+              showsVerticalScrollIndicator={false} // Change to false to hide the scroll bar
+              scrollEnabled={true} // Explicitly enable scrolling
             />
           ) : (
             <Text style={styles.noWorkoutsText}>No workouts found.</Text>
@@ -279,6 +300,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     paddingTop: 80, 
+    paddingBottom: 0,
     backgroundColor: '#fff',
   },
   loadingContainer: {
@@ -440,6 +462,12 @@ const styles = StyleSheet.create({
   flatListWrapper: {
     flex: 1,
     marginBottom: -100, // Ignore the bottom safe area insets
+  },
+  flatList: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#fff',
+    marginBottom: 0, // Ensure no margin at bottom
   },
 });
 

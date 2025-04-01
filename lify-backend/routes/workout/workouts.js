@@ -104,12 +104,14 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       .get();
 
     if (!workoutDoc.exists) {
+      console.error(`Workout with ID ${workoutId} not found for user ${uid}`);
       return res.status(404).json({ error: 'Workout not found' });
     }
 
     const originalWorkoutData = workoutDoc.data();
+    console.log('Original workout data:', originalWorkoutData);
 
-    // Generate a new workout name
+    // Generate a new workout name with a suffix
     const workoutsCollectionRef = db.collection('users').doc(uid).collection('workouts');
     const snapshot = await workoutsCollectionRef
       .where('name', '>=', originalWorkoutData.name)
@@ -118,7 +120,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
 
     let newWorkoutName;
     if (snapshot.empty) {
-      newWorkoutName = originalWorkoutData.name;
+      newWorkoutName = originalWorkoutData.name + ' (Copy)';
     } else {
       let maxSuffix = 0;
       snapshot.docs.forEach((doc) => {
@@ -130,17 +132,23 @@ router.post('/:workoutId/duplicate', async (req, res) => {
           maxSuffix = Math.max(maxSuffix, suffix);
         }
       });
-      newWorkoutName = `${originalWorkoutData.name} (${maxSuffix + 1 || 1})`;
+      newWorkoutName = `${originalWorkoutData.name} (${maxSuffix + 1})`;
     }
 
-    // Create a new workout document
-    const newWorkoutRef = db.collection('users').doc(uid).collection('workouts').doc();
+    console.log('Generated new workout name:', newWorkoutName);
 
+    // Create a new workout document
+    const newWorkoutRef = workoutsCollectionRef.doc();
     const newWorkoutData = {
       ...originalWorkoutData,
       name: newWorkoutName,
-      createdAt: new Date().toISOString(), // Use new creation timestamp
+      createdAt: new Date().toISOString(),
     };
+
+    // Remove Firestore metadata fields if present
+    delete newWorkoutData.id;
+
+    console.log('New workout data to be saved:', newWorkoutData);
 
     await newWorkoutRef.set(newWorkoutData);
 
@@ -153,24 +161,13 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     });
     await batch.commit();
 
-    // Fetch exercise preview for the duplicated workout
-    const exercisePreview = originalExercisesSnapshot.docs.map((doc) => ({
-      id: doc.id,
-      name: doc.data().name,
-    }));
-
-    console.log('Workout duplicated successfully:', { id: newWorkoutRef.id }); // Debug log
-    res.status(201).json({ 
-      id: newWorkoutRef.id, 
-      ...newWorkoutData, 
-      exercisePreview // Include exercise preview in the response
-    });
+    console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
+    res.status(201).json({ newWorkoutId: newWorkoutRef.id });
   } catch (error) {
-    console.error('Error duplicating workout:', error);
+    console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
     res.status(500).json({ error: 'Failed to duplicate workout' });
   }
 });
-
 
 // Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
