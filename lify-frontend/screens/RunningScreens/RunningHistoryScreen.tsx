@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { ParamListBase } from '@react-navigation/native';
 import { format } from 'date-fns';
-import { axios } from '../../apiService';
+import axios from 'axios';
 import { auth } from '../../firebaseConfig';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 
@@ -53,8 +53,9 @@ const RunningHistoryScreen = ({ navigation }: RunningHistoryScreenProps) => {
         return;
       }
       
+      // Use full URL instead of relative path
       const response = await axios.get(
-        '/api/running/activities', // Update with your actual endpoint
+        'https://lify-app-production.up.railway.app/api/running/activities',
         {
           headers: {
             Authorization: `Bearer ${token}`,
