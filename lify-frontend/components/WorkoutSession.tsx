@@ -12,6 +12,7 @@ import {
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { getWorkout, updateWorkoutSession, completeWorkoutSession } from '../apiService';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 interface Exercise {
   id: string;
@@ -259,7 +260,7 @@ const WorkoutSession = ({ workoutId, sessionId, onComplete, onCancel }: WorkoutS
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3D8E33" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
@@ -358,143 +359,157 @@ const WorkoutSession = ({ workoutId, sessionId, onComplete, onCancel }: WorkoutS
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 15,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
   errorText: {
-    fontSize: 16,
-    color: 'red',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.error,
+    textAlign: 'center',
+  },
+  container: {
+    flex: 1,
+    padding: SPACING.l,
+    paddingTop: 100,
+    backgroundColor: COLORS.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: SPACING.l,
   },
   workoutName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#3D8E33',
+    ...TYPOGRAPHY.h2,
+    color: COLORS.primary,
   },
   timer: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#3D8E33',
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.secondary,
   },
   navigationBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 15,
+    marginBottom: SPACING.m,
   },
   navButton: {
-    padding: 10,
+    padding: SPACING.s,
+    borderRadius: 8,
+    backgroundColor: COLORS.surfaceLight,
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   exerciseCounter: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.primary,
   },
   exerciseContainer: {
     flex: 1,
-    backgroundColor: '#f9f9f9',
-    borderRadius: 10,
-    padding: 15,
-    marginBottom: 15,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 12,
+    padding: SPACING.m,
+    marginBottom: SPACING.l,
   },
   exerciseName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 15,
+    ...TYPOGRAPHY.h3,
+    color: COLORS.primary,
+    marginBottom: SPACING.m,
   },
   setsContainer: {
     flex: 1,
   },
   setHeaderRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: SPACING.s,
+    marginBottom: SPACING.s,
     borderBottomWidth: 1,
-    borderBottomColor: '#ddd',
-    paddingBottom: 10,
-    marginBottom: 10,
+    borderBottomColor: COLORS.border,
   },
   setHeaderCell: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
     flex: 1,
-    fontWeight: 'bold',
     textAlign: 'center',
   },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'space-between',
+    padding: SPACING.s,
+    marginBottom: SPACING.xs,
+    backgroundColor: COLORS.background,
+    borderRadius: 8,
   },
   setNumber: {
-    flex: 1,
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.primary,
+    width: 40,
     textAlign: 'center',
-    fontWeight: 'bold',
   },
   input: {
+    ...TYPOGRAPHY.body1,
     flex: 1,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 8,
+    backgroundColor: COLORS.background,
     textAlign: 'center',
-    marginHorizontal: 5,
+    borderRadius: 8,
+    padding: SPACING.s,
+    marginHorizontal: SPACING.xs,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   checkButton: {
-    flex: 1,
-    height: 35,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#3D8E33',
-    borderRadius: 5,
+    borderColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   completedCheck: {
-    backgroundColor: '#3D8E33',
+    backgroundColor: COLORS.primary,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: SPACING.l,
   },
   cancelButton: {
-    flex: 1,
-    backgroundColor: '#f44336',
-    padding: 15,
-    borderRadius: 10,
-    marginRight: 10,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: 8,
+    padding: SPACING.m,
+    justifyContent: 'center',
     alignItems: 'center',
+    flex: 1,
+    marginRight: SPACING.s,
   },
   cancelButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
+    ...TYPOGRAPHY.button,
+    color: COLORS.primary,
   },
   finishButton: {
+    ...COMPONENTS.primaryButton,
     flex: 2,
-    backgroundColor: '#3D8E33',
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
   },
   finishButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
+  // ...other styles from the previous stylesheet
 });
 
 export default WorkoutSession;

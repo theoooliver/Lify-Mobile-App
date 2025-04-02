@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, Alert, StatusBar } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { getWorkout, createWorkoutSession, endWorkoutSession, getLastCompletedSession } from '../../apiService';
 import WorkoutSession from '../../components/WorkoutSession';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../../styles/StyleSystem';
 
 interface Set {
   id: string;
@@ -46,6 +47,20 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     try {
       console.log('Fetching workout with ID:', workoutId);
       const workoutData = await getWorkout(workoutId);
+      
+      // Log the original order from the backend
+      if (workoutData.exercises && workoutData.exercises.length > 0) {
+        console.log('Original exercise order from backend:', 
+          workoutData.exercises.map((ex: Exercise) => ex.name).join(' → '));
+      }
+
+      // Preserve the original order fetched from the backend
+      workoutData.exercisePreview = workoutData.exercises.map((ex: Exercise) => ({
+        id: ex.id,
+        name: ex.name,
+      }));
+
+      // Update state with the workout data without re-sorting
       setWorkout(workoutData);
       setOrderedExerciseIds(workoutData.exercises.map((exercise: Exercise) => exercise.id));
       
@@ -168,7 +183,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3D8E33" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
@@ -192,6 +207,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   if (isSessionActive && sessionId) {
     return (
       <SafeAreaView style={styles.safeArea}>
+        <StatusBar backgroundColor={COLORS.background} barStyle="dark-content" />
         <TouchableOpacity style={styles.backButton} onPress={() => {
           Alert.alert(
             'Cancel Session',
@@ -208,7 +224,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
             ]
           );
         }}>
-          <Icon name="arrow-left" size={30} color="#3D8E33" />
+          <Icon name="arrow-left" size={24} color={COLORS.primary} />
         </TouchableOpacity>
         
         <WorkoutSession
@@ -235,14 +251,16 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <StatusBar backgroundColor={COLORS.background} barStyle="dark-content" />
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Icon name="arrow-left" size={30} color="#3D8E33" />
+        <Icon name="arrow-left" size={24} color={COLORS.primary} />
       </TouchableOpacity>
-      <View style={[styles.container, { paddingBottom: 0 }]}>
+      <View style={styles.container}>
         <Text style={styles.title}>{workout.name}</Text>
         
         {lastSessionData && (
           <View style={styles.lastSessionInfo}>
+            <MaterialCommunityIcons name="history" size={16} color={COLORS.text.secondary} />
             <Text style={styles.lastSessionText}>
               Last completed: {new Date(lastSessionData.endTime).toLocaleDateString()}
             </Text>
@@ -254,11 +272,11 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
           onPress={handleStartRoutine}
           disabled={isSessionActive}
         >
-          <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
+          <MaterialCommunityIcons name="play-circle-outline" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
           <Text style={styles.startRoutineButtonText}>Start Routine</Text>
         </TouchableOpacity>
         
-        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+        <View style={styles.exercisesContainer}>
           {workout.exercises.length > 0 ? (
             <FlatList
               data={workout.exercises}
@@ -302,19 +320,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
                   </View>
                 );
               }}
-              style={{
-                flex: 1,
-                marginBottom: isSessionActive ? 60 : -50,
-                backgroundColor: '#fff',
-              }}
-              contentContainerStyle={{ 
-                paddingBottom: 30,
-                flexGrow: 1,
-              }}
-              showsVerticalScrollIndicator={false}
-              scrollEnabled={true}
-              keyboardShouldPersistTaps="handled"
-              removeClippedSubviews={false}
+              contentContainerStyle={styles.flatListContent}
             />
           ) : (
             <Text style={styles.errorText}>No exercises found.</Text>
@@ -337,101 +343,107 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
 const styles = StyleSheet.create({
   fullScreen: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.background,
   },
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.background,
   },
   backButton: {
     position: 'absolute',
-    top: 80, 
-    left: 20, 
-    zIndex: 1,
+    top: 60,
+    left: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 3,
   },
   container: {
     flex: 1,
-    padding: 20,
-    paddingTop: 80, 
-    paddingBottom: 0,
-    backgroundColor: '#fff',
+    padding: SPACING.l,
+    paddingTop: 100,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
   errorText: {
-    fontSize: 18,
-    color: 'red',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.error,
+    textAlign: 'center',
+    marginTop: SPACING.l,
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#3D8E33',
+    ...TYPOGRAPHY.h1,
+    color: COLORS.primary,
+    marginBottom: SPACING.m,
   },
-  flatList: {
+  exercisesContainer: {
     flex: 1,
     width: '100%',
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.background,
+  },
+  flatListContent: { 
+    paddingBottom: SPACING.xl,
   },
   exerciseItem: {
-    padding: 15,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    backgroundColor: '#f9f9f9',
+    ...COMPONENTS.card,
+    marginBottom: SPACING.m,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.primary,
   },
   exerciseText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2E7D32', 
-    padding: 5,
-    marginBottom: 10,
+    ...TYPOGRAPHY.h3,
+    color: COLORS.primary,
+    marginBottom: SPACING.m,
   },
   setRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 10,
-    marginTop: 5,
-    backgroundColor: '#e8f5e9',
-    borderRadius: 5,
+    padding: SPACING.m,
+    marginTop: SPACING.xs,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 8,
   },
   setColumn: {
-    fontSize: 16,
-    color: '#3D8E33',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.primary,
     flex: 1,
     textAlign: 'center',
   },
   startRoutineButton: {
-    backgroundColor: '#3D8E33',
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
-    flexDirection: 'row',
-    marginBottom: 20,
+    ...COMPONENTS.primaryButton,
+    marginBottom: SPACING.l,
   },
   startRoutineButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginLeft: 5,
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
   icon: {
-    marginRight: 5,
+    marginRight: SPACING.xs,
   },
   columnTitles: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    marginBottom: 5,
+    paddingHorizontal: SPACING.s,
+    marginBottom: SPACING.s,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingBottom: SPACING.s,
   },
   columnTitleText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#3D8E33',
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
     flex: 1,
     textAlign: 'center',
   },
@@ -440,49 +452,53 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0, 
     right: 0,
-    backgroundColor: '#3D8E33',
+    backgroundColor: COLORS.primary,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 21,
+    padding: SPACING.l,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 5,
   },
   timerText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 17,
-    left: 20,
-    bottom: 7,
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.onPrimary,
   },
   finishButton: {
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    borderRadius: 5,
-    right: 20,
-    bottom: 7,
+    backgroundColor: COLORS.background,
+    paddingVertical: SPACING.m,
+    paddingHorizontal: SPACING.l,
+    borderRadius: 12,
   },
   finishButtonText: {
-    color: '#3D8E33',
-    fontSize: 16,
-    fontWeight: 'bold',
+    ...TYPOGRAPHY.button,
+    color: COLORS.primary,
   },
   lastSessionInfo: {
-    backgroundColor: '#f5f5f5',
-    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceLight,
+    padding: SPACING.m,
     borderRadius: 8,
-    marginBottom: 10,
+    marginBottom: SPACING.m,
   },
   lastSessionText: {
-    fontSize: 14,
-    color: '#666',
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.secondary,
+    marginLeft: SPACING.s,
     fontStyle: 'italic',
   },
   valueColumn: {
     flex: 1,
   },
   lastSessionValue: {
-    fontSize: 12,
-    color: '#666',
-    fontStyle: 'italic',
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.tertiary,
   },
 });
 

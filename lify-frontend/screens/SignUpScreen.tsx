@@ -1,10 +1,25 @@
 import React, { useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { 
+  SafeAreaView, 
+  View, 
+  Text, 
+  TextInput, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Alert, 
+  ScrollView, 
+  KeyboardAvoidingView, 
+  Platform,
+  ActivityIndicator 
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
-import { auth } from '../firebaseConfig'; // Import Firebase auth
-import { signInWithEmailAndPassword } from 'firebase/auth'; // Import signInWithEmailAndPassword
-import { setAuthToken } from '../apiService'; // Import setAuthToken
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { auth } from '../firebaseConfig';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { setAuthToken } from '../apiService';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
@@ -12,9 +27,9 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [registrationSuccess, setRegistrationSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Handle date input: allow only numbers, limit to 8 digits, and format as MM/DD/YYYY
+  // Handle date input
   const handleDateChange = (text: string) => {
     // Remove non-numeric characters
     const cleaned = ('' + text).replace(/\D/g, '');
@@ -31,8 +46,21 @@ function SignUpScreen({ navigation }: { navigation: any }) {
   };
 
   const handleSignUp = async () => {
-    console.log('Signup button pressed');
-    // Validate passwords
+    if (!name.trim()) {
+      Alert.alert('Error', 'Please enter your name');
+      return;
+    }
+    
+    if (!email.trim()) {
+      Alert.alert('Error', 'Please enter your email');
+      return;
+    }
+    
+    if (!password.trim()) {
+      Alert.alert('Error', 'Please enter a password');
+      return;
+    }
+    
     if (password !== confirmPassword) {
       Alert.alert('Error', 'Passwords do not match');
       return;
@@ -44,7 +72,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       const parts = date.split('/');
       if (parts.length === 3) {
         const [month, day, year] = parts;
-        // Construct a date string in ISO format (without time zone conversion issues)
+        // Construct a date string in ISO format
         const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
         const parsedDate = new Date(formattedDate);
         if (!isNaN(parsedDate.valueOf())) {
@@ -55,197 +83,295 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       }
     }
   
-    // Log payload before sending
+    // Prepare payload
     const payload = {
       email,
       password,
       displayName: name,
       dateOfBirth: isoDate,
     };
-    console.log('Payload:', payload);
-  
+    
+    setIsLoading(true);
+    
     try {
       const response = await fetch('https://lify-app-production.up.railway.app/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      console.log('Fetch response:', response);
   
       if (!response.ok) {
         const contentType = response.headers.get('content-type');
         if (contentType && contentType.includes('application/json')) {
           const errorData = await response.json();
-          console.error('Server responded with error:', errorData);
           throw new Error(errorData.error || 'Registration failed');
         } else {
           const errorText = await response.text();
-          console.error('Server responded with non-JSON error:', errorText);
-          if (response.status === 404) {
-            throw new Error(
-              'Registration failed: The server could not find the requested endpoint. Please check if the API URL is correct.'
-            );
-          } else {
-            throw new Error(`Registration failed with status ${response.status}`);
-          }
+          throw new Error(`Registration failed with status ${response.status}`);
         }
       }
       
       const data = await response.json();
-      console.log('Registration successful:', data);
-      setRegistrationSuccess(true);
-
-      // Sign in the user immediately after successful registration
+      
+      // Sign in the user after registration
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       
-      // Optionally retrieve the ID token if you need it for backend API calls
+      // Get token for API calls
       const token = await user.getIdToken();
       setAuthToken(token);
-      console.log('Login successful. Token:', token);
-
-      // Navigate directly to the Main screen
+      
+      // Navigate to Main screen
       navigation.navigate('Main');
     } catch (error) {
-      console.error('Registration error caught:', error);
       if (error instanceof Error) {
         Alert.alert('Registration Error', error.message);
       } else {
         Alert.alert('Registration Error', 'An unknown error occurred');
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Otherwise, show the sign-up form.
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
-        <Icon name="arrow-left" size={30} color="#3D8E33" />
-      </TouchableOpacity>
-      <View style={styles.ViewContent}>
-        <Text style={styles.title}>Welcome to Lify</Text>
-        <Text style={styles.label}>Please, enter your information:</Text>
-        <Text> </Text>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Enter your name"
-          value={name}
-          onChangeText={setName}
-        />
-        <Text style={styles.label}>Date of Birth</Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="MM/DD/YYYY"
-          value={date}
-          onChangeText={handleDateChange}
-          keyboardType="numeric"
-          maxLength={10}
-        />
-        <Text style={styles.label}>Email</Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Enter your email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <Text style={styles.label}>Password</Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Enter your password"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
-        <Text style={styles.label}>Confirm Password</Text>
-        <TextInput
-          style={styles.inputBox}
-          placeholder="Confirm your password"
-          secureTextEntry
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-        />
-        <TouchableOpacity style={styles.button} onPress={handleSignUp}>
-          <Text style={styles.buttonText}>Sign up</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+      >
+        <SafeAreaView style={styles.safeArea}>
+          <LinearGradient
+            colors={[COLORS.primaryLight, COLORS.background]}
+            style={styles.gradientBackground}
+          />
+          
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Login')}>
+            <View style={styles.iconContainer}>
+              <Icon name="arrow-left" size={20} color={COLORS.primary} />
+            </View>
+          </TouchableOpacity>
+          
+          <View style={styles.formContainer}>
+            <View style={styles.formHeader}>
+              <Text style={styles.formTitle}>Create Account</Text>
+              <Text style={styles.formSubtitle}>Sign up to start your fitness journey</Text>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Full Name</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="account" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Your Name"
+                  placeholderTextColor={COLORS.text.tertiary}
+                />
+              </View>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Date of Birth (MM/DD/YYYY)</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="calendar" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={date}
+                  onChangeText={handleDateChange}
+                  placeholder="MM/DD/YYYY"
+                  placeholderTextColor={COLORS.text.tertiary}
+                  keyboardType="numeric"
+                  maxLength={10}
+                />
+              </View>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="email" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="your.email@example.com"
+                  placeholderTextColor={COLORS.text.tertiary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Password</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="lock" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Create a strong password"
+                  placeholderTextColor={COLORS.text.tertiary}
+                  secureTextEntry
+                />
+              </View>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Confirm Password</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="lock-check" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Confirm your password"
+                  placeholderTextColor={COLORS.text.tertiary}
+                  secureTextEntry
+                />
+              </View>
+            </View>
+            
+            <TouchableOpacity
+              style={[styles.signupButton, isLoading && styles.buttonDisabled]}
+              onPress={handleSignUp}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <ActivityIndicator color={COLORS.text.onPrimary} size="small" />
+              ) : (
+                <>
+                  <MaterialCommunityIcons name="account-plus" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+                  <Text style={styles.signupButtonText}>Create Account</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            
+            <View style={styles.loginContainer}>
+              <Text style={styles.loginText}>Already have an account?</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+                <Text style={styles.loginLink}>Sign In</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </SafeAreaView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContainer: {
+    flexGrow: 1,
+  },
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.background,
+  },
+  gradientBackground: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: '30%',
   },
   backButton: {
     position: 'absolute',
-    top: 70,
-    left: 30,
-    zIndex: 1,
+    top: 60,
+    left: 20,
+    zIndex: 10,
   },
-  ViewContent: {
-    flexGrow: 1,
-    backgroundColor: "#FFFFFF",
-    paddingTop: 100, // Increase padding to center content more vertically
-    alignItems: 'center',
-  },
-  title: {
-    color: "#3D8E33",
-    fontSize: 32,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 20,
-  },
-  label: {
-    color: "#000000",
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 1,
-    marginLeft: 37,
-    alignSelf: 'flex-start',
-  },
-  inputBox: {
-    height: 51,
-    backgroundColor: "#FFFFFF",
-    borderColor: "#3D8E33",
-    borderRadius: 15,
-    borderWidth: 1,
-    marginBottom: 14,
-    width: '85%',
-    paddingHorizontal: 10,
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.background,
     justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 3,
   },
-  button: {
-    alignItems: "center",
-    backgroundColor: "#3D8E33",
-    borderColor: "#3D8E33",
-    borderRadius: 33,
-    borderWidth: 1,
-    paddingVertical: 22,
-    marginHorizontal: 40,
-    marginBottom: 85,
-    width: '85%',
-  },
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: 24,
-    fontWeight: "bold",
-  },
-  confirmationContainer: {
+  formContainer: {
     flex: 1,
+    marginTop: 120,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.xxl,
+  },
+  formHeader: {
+    marginBottom: SPACING.xl,
+  },
+  formTitle: {
+    ...TYPOGRAPHY.h1,
+    marginBottom: SPACING.xs,
+  },
+  formSubtitle: {
+    ...TYPOGRAPHY.body2,
+  },
+  inputGroup: {
+    marginBottom: SPACING.m,
+  },
+  inputLabel: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: 'bold',
+    marginBottom: SPACING.xs,
+    color: COLORS.text.secondary,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceLight,
+    paddingHorizontal: SPACING.m,
+  },
+  inputIcon: {
+    marginRight: SPACING.m,
+  },
+  input: {
+    flex: 1,
+    height: 56,
+    fontSize: 16,
+    color: COLORS.text.primary,
+  },
+  signupButton: {
+    ...COMPONENTS.primaryButton,
+    height: 56,
+    marginTop: SPACING.l,
+    marginBottom: SPACING.l,
+    backgroundColor: COLORS.success,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  signupButtonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+  },
+  buttonIcon: {
+    marginRight: SPACING.xs,
+  },
+  loginContainer: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#FFFFFF',
   },
-  confirmationText: {
-    fontSize: 20,
-    color: '#3D8E33',
-    textAlign: 'center',
-    marginBottom: 20,
+  loginText: {
+    ...TYPOGRAPHY.body2,
+    marginRight: SPACING.xs,
+  },
+  loginLink: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.primary,
+    fontWeight: 'bold',
   },
 });
 

@@ -18,6 +18,9 @@ import WorkoutCreation from './screens/WorkoutScreens/WorkoutCreation';
 import RunningMap from './screens/RunningScreens/RunningMap';
 import RunningSessionScreen from './screens/RunningScreens/RunningSessionScreen';
 import RunningHistoryScreen from './screens/RunningScreens/RunningHistoryScreen';
+import { StatusBar } from 'expo-status-bar';
+import { COLORS } from './styles/StyleSystem';
+
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -40,24 +43,27 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator initialRouteName="Opening" screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Opening" component={OpeningScreen} />
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="SignUp" component={SignUpScreen} />
-        <Stack.Screen name="Main" component={MainScreen} />
-        <Stack.Screen name="WorkoutMain" component={WorkoutMain} />
-        <Stack.Screen name="WorkoutDetail" component={WorkoutDetail} />
-        <Stack.Screen name="DietMain" component={DietMain} />
-        <Stack.Screen name="RunningMain" component={RunningMain} />
-        <Stack.Screen name="RunningMap" component={RunningMap} />
-        <Stack.Screen name="RunningSessionScreen" component={RunningSessionScreen} />
-        <Stack.Screen name="RunningHistoryScreen" component={RunningHistoryScreen} />
-        <Stack.Screen name="CalorieCalculator" component={CalorieCalculator} />
-        <Stack.Screen name="DietMeals" component={DietMeals} />
-        <Stack.Screen name="Profile" component={ProfileScreen} />
-        <Stack.Screen name="WorkoutCreation" component={WorkoutCreation} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <>
+      <StatusBar style="dark" backgroundColor={COLORS.background} />
+      <NavigationContainer>
+        <Stack.Navigator initialRouteName="Opening" screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Opening" component={OpeningScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="SignUp" component={SignUpScreen} />
+          <Stack.Screen name="Main" component={MainScreen} />
+          <Stack.Screen name="WorkoutMain" component={WorkoutMain} />
+          <Stack.Screen name="WorkoutDetail" component={WorkoutDetail} />
+          <Stack.Screen name="DietMain" component={DietMain} />
+          <Stack.Screen name="RunningMain" component={RunningMain} />
+          <Stack.Screen name="RunningMap" component={RunningMap} />
+          <Stack.Screen name="RunningSessionScreen" component={RunningSessionScreen} />
+          <Stack.Screen name="RunningHistoryScreen" component={RunningHistoryScreen} />
+          <Stack.Screen name="CalorieCalculator" component={CalorieCalculator} />
+          <Stack.Screen name="DietMeals" component={DietMeals} />
+          <Stack.Screen name="Profile" component={ProfileScreen} />
+          <Stack.Screen name="WorkoutCreation" component={WorkoutCreation} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </>
   );
 }
