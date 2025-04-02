@@ -49,7 +49,17 @@ router.get('/products', async (req, res) => {
 router.post('/mealLog', async (req, res) => {
     try {
       const uid = req.user.uid;
-      const { mealType, mealId, servings, eatenAt, extraData } = req.body;
+      const { 
+        mealType, 
+        mealId, 
+        servings, 
+        eatenAt, 
+        protein,    // New field
+        carbs,      // New field
+        calories,   // New field
+        extraData 
+      } = req.body;
+      
       // Validate required fields
       if (!mealType || !mealId || !servings || !eatenAt) {
         return res.status(400).json({ error: 'mealType, mealId, servings, and eatenAt are required.' });
@@ -60,7 +70,10 @@ router.post('/mealLog', async (req, res) => {
         mealId,              // could be a reference to a recipe or product
         servings,            // number of servings consumed
         eatenAt,             // when the meal was eaten (ISO string)
-        extraData: extraData || {}, // optional additional details
+        protein: protein || null,    // New field - protein in grams
+        carbs: carbs || null,        // New field - carbs in grams
+        calories: calories || null,  // New field - calories in kcal
+        extraData: extraData || {},  // optional additional details
         loggedAt: new Date().toISOString(), // when the log was created
       };
   
@@ -75,50 +88,49 @@ router.post('/mealLog', async (req, res) => {
       console.error('Error logging meal:', error);
       res.status(500).json({ error: error.message });
     }
-    });
+});
   
-  // GET /api/diet/mealLog
-  // Retrieve all meal logs for the authenticated user
-  router.get('/mealLog', async (req, res) => {
-    try {
-      const uid = req.user.uid;
-      // Optionally, you could add filtering by date with query parameters.
-      // For now, we simply return all logs ordered by when they were logged.
-      const snapshot = await firestore
-        .collection('users')
-        .doc(uid)
-        .collection('mealLogs')
-        .orderBy('loggedAt', 'desc')
-        .get();
-  
-      const mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      res.status(200).json(mealLogs);
-    } catch (error) {
-      console.error('Error fetching meal logs:', error);
-      res.status(500).json({ error: error.message });
-    }
-    });
-  
-  // DELETE /api/diet/mealLog/:logId
-  // Delete a specific meal log for the authenticated user
-  router.delete('/mealLog/:logId', async (req, res) => {
-    try {
-      const uid = req.user.uid;
-      const { logId } = req.params;
-  
-      await firestore
-        .collection('users')
-        .doc(uid)
-        .collection('mealLogs')
-        .doc(logId)
-        .delete();
-  
-      res.status(200).json({ message: 'Meal log deleted successfully.' });
-    } catch (error) {
-      console.error('Error deleting meal log:', error);
-      res.status(500).json({ error: error.message });
-    }
-    });
+// GET /api/diet/mealLog
+// Retrieve all meal logs for the authenticated user
+router.get('/mealLog', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    // Optionally, you could add filtering by date with query parameters.
+    // For now, we simply return all logs ordered by when they were logged.
+    const snapshot = await firestore
+      .collection('users')
+      .doc(uid)
+      .collection('mealLogs')
+      .orderBy('loggedAt', 'desc')
+      .get();
 
+    const mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    res.status(200).json(mealLogs);
+  } catch (error) {
+    console.error('Error fetching meal logs:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/diet/mealLog/:logId
+// Delete a specific meal log for the authenticated user
+router.delete('/mealLog/:logId', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { logId } = req.params;
+
+    await firestore
+      .collection('users')
+      .doc(uid)
+      .collection('mealLogs')
+      .doc(logId)
+      .delete();
+
+    res.status(200).json({ message: 'Meal log deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting meal log:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
 
 module.exports = router;

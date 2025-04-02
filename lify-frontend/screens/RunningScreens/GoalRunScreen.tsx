@@ -28,6 +28,7 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
   const [isGeneratingRoute, setIsGeneratingRoute] = useState<boolean>(false);
   const [isRoutePlanned, setIsRoutePlanned] = useState<boolean>(false);
   const [isLoopRoute, setIsLoopRoute] = useState<boolean>(false); // Track if the route is a loop
+  const [routeShape, setRouteShape] = useState<string>('circle'); // Track the shape of the route
   
   // Map reference
   const mapRef = useRef<MapView | null>(null);
@@ -79,7 +80,8 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
             goal: goalKm,
             lat: location.latitude,
             lng: location.longitude,
-            loop: isLoopRoute
+            loop: isLoopRoute,
+            shape: routeShape // Add this parameter
           },
           headers: {
             Authorization: `Bearer ${token}`
