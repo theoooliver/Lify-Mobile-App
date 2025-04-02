@@ -244,10 +244,13 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
           </TouchableOpacity>
         </View>
         <View style={styles.optionRow}>
-            <Text style={styles.optionLabel}>Return to Start</Text>
-            <TouchableOpacity>
-                <View style={[styles.toggleHandle, isLoopRoute ? styles.toggleHandActive : {}]}/>
-            </TouchableOpacity>
+          <Text style={styles.optionLabel}>Return to Start</Text>
+          <TouchableOpacity 
+            style={[styles.toggleContainer, isLoopRoute ? styles.toggleActive : {}]}
+            onPress={() => setIsLoopRoute(!isLoopRoute)}
+          >
+            <View style={[styles.toggleHandle, isLoopRoute ? styles.toggleHandleActive : {}]} />
+          </TouchableOpacity>
         </View>
       </View>
       
@@ -414,7 +417,7 @@ const styles = StyleSheet.create({
         shadowRadius: 2,
         elevation: 2,
     },
-    toggleHandActive: {
+    toggleHandleActive: {
         transform: [{ translateX: 20 }], // Move to the right when active
     },
 });
