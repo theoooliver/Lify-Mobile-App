@@ -61,26 +61,33 @@ router.get('/google-route', async (req, res) => {
       // Loop route (returns to starting point)
       destinationStr = origin;
       
-      // Apply a scale factor to compensate for street patterns
-      // When we request a 5km route, we might need to set waypoints at 4km total to get ~5km with real streets
-      const scaleFactor = 0.8;
+      // Apply a different scale factor based on shape
+      let scaleFactor;
+      switch(shape) {
+        case "figure8":
+          scaleFactor = 0.6; // Figure-8s need more compensation
+          break;
+        case "lollipop":
+          scaleFactor = 0.7; // Lollipops are more predictable
+          break;
+        case "circle":
+        default:
+          scaleFactor = 0.65; // Circles need moderate compensation
+          break;
+      }
+      
       const adjustedDistance = goalDistanceMeters * scaleFactor;
       
       // Generate waypoints based on requested shape
       switch(shape) {
         case "figure8":
-          // Create a figure-8 shape
           waypoints = generateFigure8Waypoints(startLat, startLng, adjustedDistance, randomBearing);
           break;
-          
         case "lollipop":
-          // Create a lollipop shape (straight out then loop back)
           waypoints = generateLollipopWaypoints(startLat, startLng, adjustedDistance, randomBearing);
           break;
-          
         case "circle":
         default:
-          // Create a more natural circular route with more waypoints
           waypoints = generateCircleWaypoints(startLat, startLng, adjustedDistance, randomBearing);
           break;
       }
@@ -92,7 +99,7 @@ router.get('/google-route', async (req, res) => {
         randomBearing
       );
       destinationStr = origin; // Return to start
-      waypoints = `optimize:true|${destination.latitude},${destination.longitude}`;
+      waypoints = `${destination.latitude},${destination.longitude}`;
     }
     
     const directionsUrl = 'https://maps.googleapis.com/maps/api/directions/json';
@@ -102,8 +109,7 @@ router.get('/google-route', async (req, res) => {
       waypoints,
       mode: 'walking',
       alternatives: true,
-      avoid: 'highways, ferries',
-      optimize: true,
+      avoid: 'highways,ferries', // Remove space between values
       units: 'metric',
       key: googleMapsApiKey,
     };
@@ -140,92 +146,94 @@ router.get('/google-route', async (req, res) => {
 
 // Helper function to generate circle waypoints
 function generateCircleWaypoints(startLat, startLng, distance, startBearing) {
-  // Reduce number of waypoints - fewer points means smoother routes
-  const numPoints = 4; // Reduced from 6
+  // Use more points but place them more naturally
+  const numPoints = 3; // Just 3 points is often enough
   const points = [];
   
-  // Increase radius slightly for smoother turns
-  const radius = distance / (2 * Math.PI) * 1.1; 
+  // Create points for a more natural running loop
+  const radius = distance / (2 * Math.PI);
   
-  for (let i = 1; i <= numPoints; i++) {
-    const bearing = (startBearing + (i * (360 / numPoints))) % 360;
-    const point = geolib.computeDestinationPoint(
-      { latitude: startLat, longitude: startLng },
-      radius,
-      bearing
-    );
-    points.push(`${point.latitude},${point.longitude}`);
-  }
+  // First point - ahead on bearing
+  const point1 = geolib.computeDestinationPoint(
+    { latitude: startLat, longitude: startLng },
+    radius,
+    startBearing
+  );
+  points.push(`${point1.latitude},${point1.longitude}`);
   
-  return `optimize:true|${points.join('|')}`;
+  // Second point - roughly 120 degrees clockwise
+  const point2 = geolib.computeDestinationPoint(
+    { latitude: startLat, longitude: startLng },
+    radius,
+    (startBearing + 120) % 360
+  );
+  points.push(`${point2.latitude},${point2.longitude}`);
+  
+  // Third point - roughly 240 degrees clockwise
+  const point3 = geolib.computeDestinationPoint(
+    { latitude: startLat, longitude: startLng },
+    radius,
+    (startBearing + 240) % 360
+  );
+  points.push(`${point3.latitude},${point3.longitude}`);
+  
+  return points.join('|'); // Remove optimize:true prefix
 }
 
 // Helper function to generate figure-8 waypoints
 function generateFigure8Waypoints(startLat, startLng, distance, startBearing) {
-  // Only use 4 points total for a smoother figure-8
+  // Create a more practical figure-8 with just 3 points
   const points = [];
   
-  // Make the centers further apart for a clearer figure-8
-  const firstCenter = geolib.computeDestinationPoint(
+  // First point - ahead on bearing (1/3 of distance)
+  const point1 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
-    distance / 3.5, // Increased from distance/4
+    distance / 3,
     startBearing
   );
+  points.push(`${point1.latitude},${point1.longitude}`);
   
-  const secondCenter = geolib.computeDestinationPoint(
+  // Second point - back past the start (creates the cross)
+  const point2 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
-    distance / 3.5, // Increased from distance/4
+    distance / 3,
     (startBearing + 180) % 360
   );
+  points.push(`${point2.latitude},${point2.longitude}`);
   
-  // Just two points for each loop
-  for (let i = 0; i < 2; i++) {
-    const bearing = (startBearing + (i * 180)) % 360;
-    const point = geolib.computeDestinationPoint(
-      { latitude: firstCenter.latitude, longitude: firstCenter.longitude },
-      distance / 5,
-      bearing
-    );
-    points.push(`${point.latitude},${point.longitude}`);
-  }
+  // Third point - perpendicular to create the second loop
+  const point3 = geolib.computeDestinationPoint(
+    { latitude: startLat, longitude: startLng },
+    distance / 3,
+    (startBearing + 90) % 360
+  );
+  points.push(`${point3.latitude},${point3.longitude}`);
   
-  for (let i = 0; i < 2; i++) {
-    const bearing = (startBearing + 90 + (i * 180)) % 360;
-    const point = geolib.computeDestinationPoint(
-      { latitude: secondCenter.latitude, longitude: secondCenter.longitude },
-      distance / 5,
-      bearing
-    );
-    points.push(`${point.latitude},${point.longitude}`);
-  }
-  
-  return `optimize:true|${points.join('|')}`;
+  return points.join('|'); // Remove optimize:true prefix
 }
 
 // Helper function to generate lollipop waypoints
 function generateLollipopWaypoints(startLat, startLng, distance, startBearing) {
   const points = [];
   
-  // Make stick slightly longer
-  const stickEnd = geolib.computeDestinationPoint(
+  // Straighter out-and-back with small loop
+  // Main point - the end of the stick
+  const endpoint = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
-    distance / 1.8, // Changed from distance/2
+    distance / 2, // Half the distance out
     startBearing
   );
-  points.push(`${stickEnd.latitude},${stickEnd.longitude}`);
+  points.push(`${endpoint.latitude},${endpoint.longitude}`);
   
-  // Smoother loop with just 2 additional points
-  for (let i = 1; i <= 2; i++) {
-    const loopBearing = (startBearing + 90 + (i * 180)) % 360;
-    const point = geolib.computeDestinationPoint(
-      { latitude: stickEnd.latitude, longitude: stickEnd.longitude },
-      distance / 5, // Slightly larger loop
-      loopBearing
-    );
-    points.push(`${point.latitude},${point.longitude}`);
-  }
+  // Side point - to create a small loop
+  const sidepoint = geolib.computeDestinationPoint(
+    { latitude: endpoint.latitude, longitude: endpoint.longitude },
+    distance / 6, // Small loop
+    (startBearing + 90) % 360
+  );
+  points.push(`${sidepoint.latitude},${sidepoint.longitude}`);
   
-  return `optimize:true|${points.join('|')}`;
+  return points.join('|'); // Remove optimize:true prefix
 }
 
 /**
