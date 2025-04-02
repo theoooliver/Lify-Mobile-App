@@ -12,9 +12,15 @@ import { ParamListBase } from '@react-navigation/native';
 
 type RunningSessionScreenProps = {
   navigation: StackNavigationProp<ParamListBase>;
+  route?: {
+    params?: {
+      plannedRoute?: Array<{ latitude: number; longitude: number }>;
+      goalDistance?: number; 
+    }
+  }
 };
 
-const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
+const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) => {
   // Session state
   const [isActive, setIsActive] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -37,6 +43,10 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
   
   // Map reference
   const mapRef = useRef<MapView | null>(null);
+
+  // Planned route and goal distance
+  const plannedRoute = route?.params?.plannedRoute;
+  const goalDistance = route?.params?.goalDistance;
 
   // Request permissions when component mounts
   useEffect(() => {
@@ -66,11 +76,10 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
       if (nextAppState === 'background' && isActive) {
         // App went to background during active run
         setIsInBackground(true);
-        // You might want to show a notification
+        // set up notification here!
       } else if (nextAppState === 'active' && isInBackground) {
         // App came back from background
         setIsInBackground(false);
-        // Maybe update UI to show session continued
       }
     });
 
@@ -78,6 +87,20 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
       subscription.remove();
     };
   }, [isActive, isInBackground]);
+
+  useEffect(() => {
+    if (plannedRoute && plannedRoute.length > 0) {
+      setRouteCoordinates(plannedRoute);
+      
+      // Fit map to show the entire planned route
+      if (mapRef.current) {
+        mapRef.current.fitToCoordinates(plannedRoute, {
+          edgePadding: { top: 50, right: 50, bottom: 50, left: 50 },
+          animated: true,
+        });
+      }
+    }
+  }, [plannedRoute]);
 
   // Start tracking location
   const startLocationTracking = async () => {
@@ -368,6 +391,21 @@ const RunningSessionScreen = ({ navigation }: RunningSessionScreenProps) => {
           <Text style={styles.statLabel}>Calories</Text>
           <Text style={styles.statValue}>{Math.round(calories)}</Text>
         </View>
+
+        {goalDistance && (
+          <View style={styles.goalProgressContainer}>
+            <Text style={styles.goalLabel}>Goal: {goalDistance.toFixed(1)} km</Text>
+            <View style={styles.progressBar}>
+              <View 
+                style={[
+                  styles.progressFill, 
+                  { width: `${Math.min(100, (distance / goalDistance) * 100)}%` }
+                ]} 
+              />
+            </View>
+            <Text style={styles.progressText}>{((distance / goalDistance) * 100).toFixed(0)}%</Text>
+          </View>
+        )}
       </View>
       
       {/* Control Buttons */}
@@ -468,6 +506,31 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 24,
     fontWeight: 'bold',
+    color: '#333',
+  },
+  goalProgressContainer: {
+    width: '100%',
+    padding: 10,
+    alignItems: 'center',
+  },
+  goalLabel: {
+    fontSize: 16,
+    color: '#666',
+  },
+  progressBar: {
+    width: '100%',
+    height: 10,
+    backgroundColor: '#e0e0e0',
+    borderRadius: 5,
+    overflow: 'hidden',
+    marginVertical: 5,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#3D8E33',
+  },
+  progressText: {
+    fontSize: 14,
     color: '#333',
   },
   controlsContainer: {

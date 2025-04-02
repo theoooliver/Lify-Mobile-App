@@ -34,7 +34,8 @@ router.use((req, res, next) => {
  */
 router.get('/google-route', async (req, res) => {
   try {
-    const { goal, lat, lng } = req.query;
+    const { goal, lat, lng, loop = "true" } = req.query;
+    const isLoop = loop === "true";
     if (!goal || !lat || !lng) {
       return res.status(400).json({ error: 'Missing required parameters: goal, lat, and lng' });
     }
@@ -62,8 +63,21 @@ router.get('/google-route', async (req, res) => {
     
     // Prepare parameters for Google Directions API
     const origin = `${startLat},${startLng}`;
-    const destinationStr = origin;
-    const waypoints = `optimize:true|${destLat},${destLng}`;
+    const destinationStr = isLoop ? origin : `${destLat},${destLng}`;
+    let waypoints = '';
+    
+    if (isLoop) {
+      // Calculate a point in the opposite direction for the middle of the loop (so the loop is not only a point)
+      const midpoint = geolib.computeDestinationPoint(
+        { latitude: startLat, longitude: startLng },
+        goalDistanceMeters / 2,  // half the distance away
+        (randomBearing + 180) % 360  // opposite direction
+      );
+      
+      waypoints = `optimize:true|${midpoint.latitude},${midpoint.longitude}`;
+    } else {
+      waypoints = `optimize:true|${destLat},${destLng}`;
+    }
     
     const directionsUrl = 'https://maps.googleapis.com/maps/api/directions/json';
     const params = {
