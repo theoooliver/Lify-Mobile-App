@@ -67,14 +67,26 @@ router.get('/google-route', async (req, res) => {
     let waypoints = '';
     
     if (isLoop) {
-      // Calculate a point in the opposite direction for the middle of the loop (so the loop is not only a point)
-      const midpoint = geolib.computeDestinationPoint(
+      // Create multiple waypoints in a circle to force a loop route
+      const waypoint1 = geolib.computeDestinationPoint(
         { latitude: startLat, longitude: startLng },
-        goalDistanceMeters / 2,  // half the distance away
+        goalDistanceMeters / 3,  // 1/3 of the goal distance
+        (randomBearing + 90) % 360  // 90 degrees from original bearing (clockwise)
+      );
+      
+      const waypoint2 = geolib.computeDestinationPoint(
+        { latitude: startLat, longitude: startLng },
+        goalDistanceMeters / 3,  // 1/3 of the goal distance
         (randomBearing + 180) % 360  // opposite direction
       );
       
-      waypoints = `optimize:true|${midpoint.latitude},${midpoint.longitude}`;
+      const waypoint3 = geolib.computeDestinationPoint(
+        { latitude: startLat, longitude: startLng },
+        goalDistanceMeters / 3,  // 1/3 of the goal distance
+        (randomBearing + 270) % 360  // 270 degrees from original bearing (counterclockwise)
+      );
+      
+      waypoints = `optimize:true|${waypoint1.latitude},${waypoint1.longitude}|${waypoint2.latitude},${waypoint2.longitude}|${waypoint3.latitude},${waypoint3.longitude}`;
     } else {
       waypoints = `optimize:true|${destLat},${destLng}`;
     }
