@@ -72,7 +72,7 @@ router.get('/google-route', async (req, res) => {
           break;
         case "circle":
         default:
-          scaleFactor = 0.65; // Circles need moderate compensation
+          scaleFactor = 0.7; // Circles need moderate compensation
           break;
       }
       
@@ -165,7 +165,7 @@ function generateCircleWaypoints(startLat, startLng, distance, startBearing) {
   const point2 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
     radius,
-    (startBearing + 120) % 360
+    (startBearing + 180) % 360
   );
   points.push(`${point2.latitude},${point2.longitude}`);
   
@@ -173,7 +173,7 @@ function generateCircleWaypoints(startLat, startLng, distance, startBearing) {
   const point3 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
     radius,
-    (startBearing + 240) % 360
+    (startBearing + 270) % 360
   );
   points.push(`${point3.latitude},${point3.longitude}`);
   
