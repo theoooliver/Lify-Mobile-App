@@ -74,7 +74,7 @@ router.put('/session/:sessionId/end', async (req, res) => {
   try {
     const uid = req.userId;
     const { sessionId } = req.params;
-    const { status } = req.body; // 'completed' or 'discarded'
+    const { status, exerciseProgress, totalTime } = req.body;
 
     if (!['completed', 'discarded'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status. Must be "completed" or "discarded".' });
@@ -93,15 +93,27 @@ router.put('/session/:sessionId/end', async (req, res) => {
 
     const sessionData = sessionDoc.data();
     const endTime = new Date().toISOString();
-    const duration = new Date(endTime).getTime() - new Date(sessionData.startTime).getTime();
+    const duration = totalTime || (new Date(endTime).getTime() - new Date(sessionData.startTime).getTime());
 
-    await sessionRef.update({
+    // Create the update object - remove completedAt
+    const updateData = {
       status,
       endTime,
-      duration, // Duration in milliseconds
-    });
+      duration
+    };
 
-    res.status(200).json({ message: `Workout session ${status} successfully.`, duration });
+    // Store exercise progress if provided and status is completed
+    if (status === 'completed' && exerciseProgress) {
+      updateData.exerciseProgress = exerciseProgress;
+    }
+
+    await sessionRef.update(updateData);
+
+    res.status(200).json({ 
+      message: `Workout session ${status} successfully.`, 
+      duration,
+      sessionId
+    });
   } catch (error) {
     console.error('Error ending workout session:', error);
     res.status(500).json({ error: error.message });
@@ -129,11 +141,13 @@ router.get('/sessions', async (req, res) => {
   }
 });
 
-// last completed session
+// Get the last completed workout session for a specific workout
 router.get('/last-completed/:workoutId', async (req, res) => {
   try {
     const uid = req.userId;
     const { workoutId } = req.params;
+
+    console.log(`Fetching last completed session for workout: ${workoutId}, user: ${uid}`);
 
     // Query the most recent completed session for this workout
     const snapshot = await db
@@ -147,10 +161,12 @@ router.get('/last-completed/:workoutId', async (req, res) => {
       .get();
 
     if (snapshot.empty) {
+      console.log('No completed sessions found for this workout');
       return res.status(404).json({ message: 'No completed sessions found for this workout' });
     }
 
     const sessionData = snapshot.docs[0].data();
+    console.log(`Found last session data for workout ${workoutId}`);
     
     res.status(200).json({
       id: snapshot.docs[0].id,
@@ -158,7 +174,7 @@ router.get('/last-completed/:workoutId', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching last completed session:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to fetch session history' });
   }
 });
 

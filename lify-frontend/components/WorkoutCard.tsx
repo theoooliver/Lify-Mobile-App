@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, Alert } from 'react-native';
 import Entypo from 'react-native-vector-icons/Entypo';
-import Ionicons from 'react-native-vector-icons/Ionicons'; // Import Ionicons
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'; // Import MaterialCommunityIcons
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 interface WorkoutCardProps {
   name: string;
@@ -10,7 +11,7 @@ interface WorkoutCardProps {
   onPress: () => void;
   onDelete: () => void;
   onStartRoutine?: () => Promise<void>;
-  onDuplicate: () => void; // Add onDuplicate prop
+  onDuplicate: () => void;
 }
 
 const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete, onStartRoutine, onDuplicate }) => {
@@ -22,27 +23,31 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
 
   return (
     <>
-      <TouchableOpacity style={styles.card} onPress={onPress}>
+      <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
         <View style={styles.cardHeader}>
           <Text style={styles.cardTitle}>{name}</Text>
-          <TouchableOpacity onPress={toggleModal}>
-            <Entypo name="dots-three-horizontal" size={20} color="#555" />
-          </TouchableOpacity>
-        </View>
-        <View style={styles.cardContent}>
-          <Text style={styles.cardPreview} numberOfLines={1} ellipsizeMode="tail">
-            {preview ? String(preview) : 'No preview available'}
-          </Text>
-          <TouchableOpacity
-            style={styles.startButton}
-            onPress={onStartRoutine} // Use the onStartRoutine prop for the button
+          <TouchableOpacity 
+            style={styles.optionsButton} 
+            onPress={toggleModal}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
           >
-            <Text style={styles.startButtonText}>Start Routine</Text>
+            <Entypo name="dots-three-horizontal" size={20} color={COLORS.text.secondary} />
           </TouchableOpacity>
         </View>
+        
+        <Text style={styles.cardPreview} numberOfLines={2}>
+          {preview ? String(preview) : 'No exercises available'}
+        </Text>
+        
+        <TouchableOpacity
+          style={styles.startButton}
+          onPress={onStartRoutine}
+        >
+          <MaterialCommunityIcons name="play-circle-outline" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+          <Text style={styles.startButtonText}>Start Routine</Text>
+        </TouchableOpacity>
       </TouchableOpacity>
 
-      {/* Bottom Sheet Modal */}
       <Modal
         visible={isModalVisible}
         animationType="slide"
@@ -51,7 +56,9 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
             <Text style={styles.modalHeader}>{name}</Text>
+            
             <TouchableOpacity style={styles.modalOption} onPress={() => {
               Alert.alert(
                 'Duplicate Routine',
@@ -61,21 +68,23 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
                   { 
                     text: 'Duplicate', 
                     onPress: () => {
-                      setIsModalVisible(false); // Close the modal only after confirming duplication
-                      onDuplicate(); // Trigger the duplicate routine action
+                      setIsModalVisible(false);
+                      onDuplicate();
                     },
                   },
                 ],
                 { cancelable: true }
               );
             }}>
-              <Ionicons name="duplicate-outline" size={20} color="#333" style={styles.modalOptionIcon} />
+              <Ionicons name="duplicate-outline" size={24} color={COLORS.text.primary} style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Duplicate Routine</Text>
             </TouchableOpacity>
+            
             <TouchableOpacity style={styles.modalOption} onPress={() => Alert.alert('Edit Routine')}>
-              <MaterialCommunityIcons name="file-document-edit-outline" size={20} color="#333" style={styles.modalOptionIcon} />
+              <MaterialCommunityIcons name="file-document-edit-outline" size={24} color={COLORS.text.primary} style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Edit Routine</Text>
             </TouchableOpacity>
+            
             <TouchableOpacity style={styles.modalOption} onPress={() => {
               Alert.alert(
                 'Delete Workout',
@@ -84,18 +93,20 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
                   { text: 'Cancel', style: 'cancel' },
                   { 
                     text: 'Delete', 
+                    style: 'destructive',
                     onPress: () => {
-                      setIsModalVisible(false); // Close the modal only after confirming deletion
-                      onDelete(); // Trigger the delete routine action
+                      setIsModalVisible(false);
+                      onDelete();
                     },
                   },
                 ],
                 { cancelable: true }
               );
             }}>
-              <MaterialCommunityIcons name="delete-outline" size={20} color="#FF0000" style={styles.modalOptionIcon} />
+              <MaterialCommunityIcons name="delete-outline" size={24} color={COLORS.error} style={styles.modalOptionIcon} />
               <Text style={[styles.modalOptionText, styles.deleteText]}>Delete Routine</Text>
             </TouchableOpacity>
+            
             <TouchableOpacity style={styles.modalCloseButton} onPress={toggleModal}>
               <Text style={styles.modalCloseButtonText}>Close</Text>
             </TouchableOpacity>
@@ -108,91 +119,92 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
 
 const styles = StyleSheet.create({
   card: {
-    padding: 20,
-    marginBottom: 15,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    backgroundColor: '#fff',
+    ...COMPONENTS.card,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.primary,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
-  },
-  cardContent: {
-    marginBottom: 10,
+    marginBottom: SPACING.s,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 5,
+    ...TYPOGRAPHY.h3,
+    marginBottom: 0,
+  },
+  optionsButton: {
+    padding: SPACING.xs,
+    borderRadius: 15,
   },
   cardPreview: {
-    fontSize: 14,
-    color: '#555',
-    marginBottom: 10,
+    ...TYPOGRAPHY.body2,
+    marginBottom: SPACING.m,
+    height: 40,
   },
   startButton: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 10,
+    ...COMPONENTS.primaryButton,
+    marginTop: SPACING.s,
+    paddingVertical: SPACING.m,
   },
   startButtonText: {
-    color: '#FFFFFF',
+    ...TYPOGRAPHY.button,
     fontSize: 14,
-    fontWeight: 'bold',
+    color: COLORS.text.onPrimary,
+  },
+  buttonIcon: {
+    marginRight: SPACING.xs,
   },
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: COLORS.overlay,
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: SPACING.l,
+    paddingTop: SPACING.m,
+  },
+  modalHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
+    marginBottom: SPACING.m,
   },
   modalHeader: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 20,
+    ...TYPOGRAPHY.h2,
     textAlign: 'center',
+    marginBottom: SPACING.l,
   },
   modalOption: {
     flexDirection: 'row',
-    alignItems: 'center', // Align items vertically to the center
-    justifyContent: 'flex-start', // Align items horizontally to the start
-    paddingVertical: 15,
+    alignItems: 'center',
+    paddingVertical: SPACING.m,
     borderBottomWidth: 1,
-    borderBottomColor: '#ddd',
+    borderBottomColor: COLORS.border,
   },
   modalOptionIcon: {
-    marginRight: 10,
-  },
-  modalOptionText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  deleteText: {
-    color: '#FF0000',
-  },
-  modalCloseButton: {
-    marginTop: 20,
-    paddingVertical: 15,
-    backgroundColor: '#3D8E33',
-    borderRadius: 10,
+    marginRight: SPACING.m,
+    width: 30,
     alignItems: 'center',
   },
+  modalOptionText: {
+    ...TYPOGRAPHY.body1,
+  },
+  deleteText: {
+    color: COLORS.error,
+  },
+  modalCloseButton: {
+    ...COMPONENTS.secondaryButton,
+    marginTop: SPACING.l,
+  },
   modalCloseButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
+    ...TYPOGRAPHY.button,
+    color: COLORS.primary,
   },
 });
 

@@ -241,4 +241,136 @@ export const duplicateWorkout = async (workoutId: string) => {
   }
 };
 
+export const updateWorkoutSession = async (sessionId: string, progressData: any) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}`; // Updated path to match backend
+    
+    const response = await axios.put(
+      url,
+      progressData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Failed to update workout session: ${response.statusText}`);
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error('Error updating workout session:', error);
+    throw error;
+  }
+};
+
+// Complete a workout session and save final data
+export const completeWorkoutSession = async (sessionId: string, sessionData: any) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/session/${sessionId}/end`;
+    
+    // Don't need to add completedAt, use endTime already in sessionData
+    const response = await axios.put(
+      url,
+      { ...sessionData, status: 'completed' },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Failed to complete workout session: ${response.statusText}`);
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error('Error completing workout session:', error);
+    throw error;
+  }
+};
+
+// Get workout session history
+export const getWorkoutSessionHistory = async () => {
+  try {
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/history`;
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to get workout session history: ${response.statusText}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error getting workout session history:', error);
+    throw error;
+  }
+};
+
+// Get the last completed workout session for a specific workout
+export const getLastCompletedSession = async (workoutId: string) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workout-sessions/last-completed/${workoutId}`;
+    
+    console.log(`Calling last-completed API for workout: ${workoutId}`);
+    
+    // Remove the diagnostic endpoint call since it's not needed anymore
+    
+    const response = await axios.get(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      validateStatus: function (status) {
+        return status < 500; // Resolve only if status code is less than 500
+      },
+      timeout: 10000 // 10 second timeout
+    });
+
+    // Handle non-200 responses
+    if (response.status !== 200) {
+      console.log(`Non-200 response: ${response.status}`, response.data);
+      if (response.status === 404) {
+        console.log('No previous session found for this workout');
+        return null;
+      }
+      throw new Error(`API returned status ${response.status}: ${JSON.stringify(response.data)}`);
+    }
+
+    console.log('Successfully retrieved last session data');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching last completed session:', error);
+    // Additional debugging info for network errors
+    if (axios.isAxiosError(error)) {
+      console.error('Request details:', {
+        url: error.config?.url,
+        method: error.config?.method,
+        status: error.response?.status,
+        data: error.response?.data
+      });
+    }
+    return null;
+  }
+};
+
 export { axios };
