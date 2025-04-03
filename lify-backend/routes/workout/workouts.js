@@ -176,7 +176,8 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       id: newWorkoutRef.id,
       name: newWorkoutName,
       createdAt: newWorkoutData.createdAt,
-      exercises: newExercises // Include the exercises with their new IDs
+      exercises: newExercises, // Include the exercises with their new IDs
+      exercisePreview: exercisePreview
     });
   } catch (error) {
     console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
