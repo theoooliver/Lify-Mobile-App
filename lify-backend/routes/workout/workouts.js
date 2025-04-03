@@ -70,13 +70,23 @@ router.post('/', async (req, res) => {
 
     await workoutRef.set(workoutData);
 
-    // Save exercises as a subcollection using a batch write
+    // Save exercises as a subcollection with position values
     const exercisesCollectionRef = workoutRef.collection('exercises');
     const batch = db.batch();
 
-    exercises.forEach((exercise) => {
-      const exerciseRef = exercisesCollectionRef.doc(); // Auto-generate exercise ID
-      batch.set(exerciseRef, exercise);
+    // Add position field to each exercise (10, 20, 30, etc.)
+    exercises.forEach((exercise, index) => {
+      const exerciseRef = exercisesCollectionRef.doc();
+      const position = (index + 1) * 10; // Position with gaps of 10
+      
+      // Add position and timestamp
+      const exerciseWithPosition = {
+        ...exercise,
+        position,
+        createdAt: new Date().toISOString()
+      };
+      
+      batch.set(exerciseRef, exerciseWithPosition);
     });
 
     await batch.commit();
@@ -214,24 +224,49 @@ router.get('/', async (req, res) => {
       snapshot.docs.map(async (doc) => {
         const workoutData = { id: doc.id, ...doc.data() };
 
-        // Fetch a preview of exercises (e.g., limit to 3 exercises)
-        const exercisesSnapshot = await db
-          .collection('users')
-          .doc(req.userId)
-          .collection('workouts')
-          .doc(doc.id)
-          .collection('exercises')
-          .orderBy('position', 'asc') // Order by position
-          .limit(5)
-          .get();
-
-        const exercisePreview = exercisesSnapshot.docs.map((exerciseDoc) => ({
-          id: exerciseDoc.id,
-          name: exerciseDoc.data().name,
-        }));
-
-        // Add the exercise preview to the workout data
-        return { ...workoutData, exercisePreview };
+        try {
+          // Try with position ordering first
+          const exercisesSnapshot = await db
+            .collection('users')
+            .doc(req.userId)
+            .collection('workouts')
+            .doc(doc.id)
+            .collection('exercises')
+            .orderBy('position', 'asc')
+            .limit(5)
+            .get();
+          
+          // If no results with position, try without ordering
+          if (exercisesSnapshot.empty) {
+            const fallbackSnapshot = await db
+              .collection('users')
+              .doc(req.userId)
+              .collection('workouts')
+              .doc(doc.id)
+              .collection('exercises')
+              .limit(5)
+              .get();
+              
+            const exercisePreview = fallbackSnapshot.docs.map(doc => ({
+              id: doc.id,
+              name: doc.data().name || 'Unnamed Exercise'
+            }));
+            
+            return { ...workoutData, exercisePreview };
+          }
+          
+          // Normal case with positioned exercises
+          const exercisePreview = exercisesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            name: doc.data().name || 'Unnamed Exercise'
+          }));
+          
+          return { ...workoutData, exercisePreview };
+        } catch (err) {
+          console.error(`Error fetching exercises for workout ${doc.id}:`, err);
+          // Return empty preview if there's an error
+          return { ...workoutData, exercisePreview: [] };
+        }
       })
     );
 
