@@ -17,8 +17,26 @@ function ProfileScreen({ navigation }: { navigation: any }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [activityLevel, setActivityLevel] = useState<number | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const getActivityLevelDescription = (level: number | null): string => {
+    if (level === null) return 'Not set';
+    
+    switch(level) {
+      case 1.4:
+        return 'Sedentary';
+      case 1.6:
+        return 'Active';
+      case 1.8:
+        return 'Very Active';
+      default:
+        return 'Not set';
+    }
+  };
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -30,6 +48,10 @@ function ProfileScreen({ navigation }: { navigation: any }) {
             const userData = userDoc.data();
             const dob = userData?.dateOfBirth || '';
             setDateOfBirth(formatDate(dob));
+            
+            setHeight(userData?.height ? userData.height.toString() : '');
+            setWeight(userData?.weight ? userData.weight.toString() : '');
+            setActivityLevel(userData?.activityLevel || null);
           }
         } catch (error) {
           console.error('Error fetching user profile:', error);
@@ -83,15 +105,12 @@ function ProfileScreen({ navigation }: { navigation: any }) {
     try {
       setLoading(true);
       if (user) {
-        // Update display name
         if (displayName !== user.displayName) {
           await updateProfile(user, { displayName });
         }
 
-        // Update password if provided
         if (password && currentPassword) {
           try {
-            // Re-authenticate user before changing password
             const credential = EmailAuthProvider.credential(
               user.email || '',
               currentPassword
@@ -126,6 +145,27 @@ function ProfileScreen({ navigation }: { navigation: any }) {
     setCurrentPassword('');
     setConfirmPassword('');
     setIsEditing(false);
+  };
+
+  const handleEditFitness = () => {
+    navigation.navigate('ProfileSetup', { isFirstSetup: false });
+  };
+
+  const activityLevelDescription = getActivityLevelDescription(activityLevel);
+
+  const getActivityLevelIcon = () => {
+    if (!activityLevel) return "help-circle";
+    
+    switch(activityLevel) {
+      case 1.4:
+        return "seat-outline";
+      case 1.6:
+        return "walk";
+      case 1.8:
+        return "run-fast";
+      default:
+        return "help-circle";
+    }
   };
 
   return (
@@ -267,6 +307,62 @@ function ProfileScreen({ navigation }: { navigation: any }) {
                       </Text>
                     </View>
                   </View>
+                </View>
+                
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Fitness Information</Text>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="human-male-height" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Height</Text>
+                      <Text style={styles.infoValue}>{height ? `${height} cm` : 'Not set'}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="weight-kilogram" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Weight</Text>
+                      <Text style={styles.infoValue}>{weight ? `${weight} kg` : 'Not set'}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name={getActivityLevelIcon()} size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Activity Level</Text>
+                      <View style={styles.activityLevelRow}>
+                        <Text style={styles.infoValue}>{activityLevelDescription}</Text>
+                        {activityLevel && (
+                          <View style={[
+                            styles.activityLevelBadge, 
+                            { backgroundColor: 
+                              activityLevel === 1.4 ? COLORS.error :
+                              activityLevel === 1.6 ? COLORS.warning :
+                              COLORS.success
+                            }
+                          ]}>
+                            <Text style={styles.activityLevelBadgeText}>
+                              {activityLevel === 1.4 && 'Light'}
+                              {activityLevel === 1.6 && 'Moderate'}
+                              {activityLevel === 1.8 && 'Intense'}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.activityLevelDescription}>
+                        {activityLevel === 1.4 && 'Little to no regular exercise'}
+                        {activityLevel === 1.6 && 'Regular exercise 3-5 times a week'}
+                        {activityLevel === 1.8 && 'Daily exercise or intense training'}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <TouchableOpacity style={styles.editFitnessButton} onPress={handleEditFitness}>
+                    <MaterialCommunityIcons name="pencil" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+                    <Text style={styles.editFitnessButtonText}>Update Fitness Info</Text>
+                  </TouchableOpacity>
                 </View>
                 
                 <View style={styles.buttonContainer}>
@@ -423,6 +519,9 @@ const styles = StyleSheet.create({
   editButton: {
     ...COMPONENTS.primaryButton,
     backgroundColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editButtonText: {
     ...TYPOGRAPHY.button,
@@ -431,6 +530,9 @@ const styles = StyleSheet.create({
   saveButton: {
     ...COMPONENTS.primaryButton,
     backgroundColor: COLORS.success,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   saveButtonText: {
     ...TYPOGRAPHY.button,
@@ -439,6 +541,9 @@ const styles = StyleSheet.create({
   cancelButton: {
     ...COMPONENTS.secondaryButton,
     backgroundColor: COLORS.error,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelButtonText: {
     ...TYPOGRAPHY.button,
@@ -447,6 +552,9 @@ const styles = StyleSheet.create({
   logoutButton: {
     ...COMPONENTS.primaryButton,
     backgroundColor: COLORS.error,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoutButtonText: {
     ...TYPOGRAPHY.button,
@@ -454,6 +562,38 @@ const styles = StyleSheet.create({
   },
   buttonIcon: {
     marginRight: SPACING.xs,
+  },
+  editFitnessButton: {
+    ...COMPONENTS.secondaryButton,
+    backgroundColor: COLORS.primary,
+    marginTop: SPACING.m,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editFitnessButtonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+  },
+  activityLevelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  activityLevelBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  activityLevelBadgeText: {
+    ...TYPOGRAPHY.caption,
+    color: 'white',
+    fontWeight: 'bold',
+  },
+  activityLevelDescription: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    marginTop: 4,
   },
 });
 

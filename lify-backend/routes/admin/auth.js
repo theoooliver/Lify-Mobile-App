@@ -74,8 +74,9 @@ router.put('/profile', verifyToken, async (req, res) => {
     // Validate activity level
     if (activityLevel !== undefined) {
       const level = parseFloat(activityLevel);
+      // Fix the validation to allow 1.4 and 1.8 as valid values
       if (isNaN(level) || level < 1.4 || level > 1.8) {
-        return res.status(400).json({ error: 'Activity level must be between 1.4 and 1.8' });
+        return res.status(400).json({ error: 'Activity level must be between 1.4 and 1.8 inclusive' });
       }
       firestoreUpdateData.activityLevel = level;
     }

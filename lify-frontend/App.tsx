@@ -15,6 +15,7 @@ import RunningMain from './screens/RunningScreens/RunningMain';
 import CalorieCalculator from './screens/DietScreens/DietCalorieCalculator';
 import DietMeals from './screens/DietScreens/DietMeals';
 import ProfileScreen from './screens/ProfileScreen';
+import ProfileSetupScreen from './screens/ProfileSetupScreen'; // Ensure this path is correct
 import WorkoutCreation from './screens/WorkoutScreens/WorkoutCreation';
 import RunningMap from './screens/RunningScreens/GoalRunScreen';
 import RunningSessionScreen from './screens/RunningScreens/RunningSessionScreen';
@@ -53,6 +54,7 @@ export default function App() {
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="SignUp" component={SignUpScreen} />
           <Stack.Screen name="Main" component={MainScreen} />
+          <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
           <Stack.Screen name="WorkoutMain" component={WorkoutMain} />
           <Stack.Screen name="WorkoutDetail" component={WorkoutDetail} />
           <Stack.Screen name="WorkoutEdit" component={WorkoutEdit} />
