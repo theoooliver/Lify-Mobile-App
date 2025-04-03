@@ -163,7 +163,11 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     await newWorkoutRef.set(newWorkoutData);
 
     // Duplicate the exercises subcollection
-    const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
+    const originalExercisesSnapshot = await workoutDoc.ref
+      .collection('exercises')
+      .orderBy('position', 'asc') // Get exercises in correct order to start with
+      .get();
+      
     const batch = db.batch();
     const newExercises = []; // Array to store new exercises with IDs
     
@@ -190,8 +194,11 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     
     await batch.commit();
 
-    // Create exercise preview just like in the GET endpoint
-    const exercisePreview = newExercises.slice(0, 5).map(exercise => ({
+    // Sort the exercises by position before creating the preview
+    const sortedExercises = [...newExercises].sort((a, b) => a.position - b.position);
+    
+    // Create exercise preview from sorted exercises
+    const exercisePreview = sortedExercises.slice(0, 5).map(exercise => ({
       id: exercise.id,
       name: exercise.name,
     }));
@@ -201,8 +208,8 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       id: newWorkoutRef.id,
       name: newWorkoutName,
       createdAt: newWorkoutData.createdAt,
-      exercises: newExercises, // Full exercises data
-      exercisePreview // Add this for cards display
+      exercises: sortedExercises, // Return sorted exercises
+      exercisePreview // From sorted exercises
     });
   } catch (error) {
     console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
