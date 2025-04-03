@@ -153,7 +153,10 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     await newWorkoutRef.set(newWorkoutData);
 
     // Duplicate the exercises subcollection
-    const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
+    const originalExercisesSnapshot = await workoutDoc.ref
+      .collection('exercises')
+      .orderBy('createdAt', 'asc') // Add this line
+      .get();
     const batch = db.batch();
     const newExercises = []; // Array to store new exercises with IDs
     
@@ -205,13 +208,14 @@ router.get('/', async (req, res) => {
       snapshot.docs.map(async (doc) => {
         const workoutData = { id: doc.id, ...doc.data() };
 
-        // Fetch a preview of exercises (e.g., limit to 3 exercises)
+        // Fetch a preview of exercises
         const exercisesSnapshot = await db
           .collection('users')
           .doc(req.userId)
           .collection('workouts')
           .doc(doc.id)
           .collection('exercises')
+          .orderBy('createdAt', 'asc') // Order by createdAt to get the latest exercises first
           .limit(5) // Adjust the limit as needed
           .get();
 
@@ -256,6 +260,7 @@ router.get('/:workoutId', async (req, res) => {
       .collection('workouts')
       .doc(workoutId)
       .collection('exercises')
+      .orderBy('createdAt', 'asc') // Add this line
       .get();
 
     const exercises = exercisesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -278,15 +283,20 @@ router.post('/:workoutId/exercises', async (req, res) => {
     const uid = req.userId;
     const { workoutId } = req.params;
     const exercise = req.body;
+    // ADD THIS:
+    const exerciseWithTimestamp = {
+      ...exercise,
+      createdAt: new Date().toISOString() // Add creation time
+    };
+    
     const workoutRef = db.collection('users').doc(uid).collection('workouts').doc(workoutId);
-
     const workoutDoc = await workoutRef.get();
     if (!workoutDoc.exists) { 
       return res.status(404).json({ error: 'Workout not found' });
     }
 
     const exercisesCollectionRef = workoutRef.collection('exercises');
-    const newExerciseRef = await exercisesCollectionRef.add(exercise);
+    const newExerciseRef = await exercisesCollectionRef.add(exerciseWithTimestamp); // Use timestamped version
 
     res.status(201).json({ 
       message: 'Exercise added successfully.',
