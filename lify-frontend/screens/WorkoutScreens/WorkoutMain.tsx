@@ -188,7 +188,10 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 <WorkoutCard
                   name={item.name}
                   preview={exercisePreviews[item.id] || 'Loading...'}
-                  onPress={() => routineHandler.handleWorkoutPress(item.id, item.exercises)}
+                  onPress={() => routineHandler.handleWorkoutPress(
+                    item.id, 
+                    item.exercises
+                  )}
                   onDelete={() => routineHandler.handleDeleteWorkout(item.id)}
                   onStartRoutine={() => routineHandler.handleStartRoutine(item.id)}
                   onDuplicate={() => routineHandler.handleDuplicateWorkout(item.id)}

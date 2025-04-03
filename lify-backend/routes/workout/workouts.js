@@ -488,7 +488,10 @@ router.put('/:workoutId/complete', async (req, res) => {
     const { workoutId } = req.params;
     const { name, exercises } = req.body;
 
+    console.log(`Updating workout ${workoutId} with data:`, JSON.stringify(req.body, null, 2));
+
     if (!name || !Array.isArray(exercises)) {
+      console.error('Invalid input data:', { name, exercises });
       return res.status(400).json({ error: 'Name and exercises array are required' });
     }
 
@@ -514,7 +517,10 @@ router.put('/:workoutId/complete', async (req, res) => {
     const exercisesSnapshot = await workoutRef.collection('exercises').get();
     const existingExercises = {};
     exercisesSnapshot.forEach(doc => {
-      existingExercises[doc.id] = doc.ref;
+      existingExercises[doc.id] = {
+        ref: doc.ref,
+        data: doc.data()
+      };
     });
 
     // 3. Use batch write for atomic operation
@@ -525,43 +531,84 @@ router.put('/:workoutId/complete', async (req, res) => {
     const newExerciseIds = [];
 
     for (const exercise of exercises) {
+      if (!exercise.name) {
+        console.error('Exercise missing name:', exercise);
+        continue; // Skip invalid exercises
+      }
+      
+      // Ensure exercise has position
+      if (!exercise.position) {
+        const positions = Object.values(existingExercises)
+          .map(ex => ex.data.position || 0);
+        const maxPosition = positions.length ? Math.max(...positions) : 0;
+        exercise.position = maxPosition + 10;
+      }
+
       if (exercise.id && existingExercises[exercise.id]) {
-        // Update existing exercise
-        batch.set(existingExercises[exercise.id], exercise, { merge: false });
+        // Update existing exercise but preserve position
+        const existingData = existingExercises[exercise.id].data;
+        const updatedExercise = {
+          ...exercise,
+          position: existingData.position || exercise.position,
+          updatedAt: new Date().toISOString()
+        };
+        
+        batch.set(existingExercises[exercise.id].ref, updatedExercise, { merge: true });
         updatedExerciseIds.push(exercise.id);
         delete existingExercises[exercise.id]; // Remove from tracking object
       } else {
-        // Add new exercise
+        // Add new exercise with position
         const newExerciseRef = workoutRef.collection('exercises').doc();
-        batch.set(newExerciseRef, exercise);
+        const newExercise = {
+          ...exercise,
+          position: exercise.position || ((newExerciseIds.length + 1) * 10),
+          createdAt: new Date().toISOString()
+        };
+        
+        batch.set(newExerciseRef, newExercise);
         newExerciseIds.push(newExerciseRef.id);
       }
     }
 
     // 5. Delete exercises that weren't in the updated list
-    Object.values(existingExercises).forEach(ref => {
-      batch.delete(ref);
+    Object.values(existingExercises).forEach(ex => {
+      batch.delete(ex.ref);
     });
 
     // 6. Commit all changes
     await batch.commit();
 
-    // 7. Fetch updated exercise preview for response
-    const updatedExercisesSnapshot = await workoutRef.collection('exercises').limit(5).get();
-    const exercisePreview = updatedExercisesSnapshot.docs.map(doc => ({
+    // 7. Fetch updated exercise list in correct order
+    const updatedExercisesSnapshot = await workoutRef
+      .collection('exercises')
+      .orderBy('position', 'asc')
+      .get();
+      
+    const updatedExercises = updatedExercisesSnapshot.docs.map(doc => ({
       id: doc.id,
-      name: doc.data().name,
+      ...doc.data()
+    }));
+    
+    // 8. Create exercise preview from first 5 exercises
+    const exercisePreview = updatedExercises.slice(0, 5).map(exercise => ({
+      id: exercise.id,
+      name: exercise.name,
     }));
 
-    res.status(200).json({ 
+    const response = { 
       message: 'Workout updated successfully',
       id: workoutId,
       name,
+      exercises: updatedExercises,
       exercisePreview,
       updatedExerciseIds,
       newExerciseIds,
       deletedExerciseCount: Object.keys(existingExercises).length
-    });
+    };
+    
+    console.log(`Workout ${workoutId} updated successfully with ${updatedExercises.length} exercises`);
+    
+    res.status(200).json(response);
   } catch (error) {
     console.error('Error updating complete workout:', error);
     res.status(500).json({ error: error.message });

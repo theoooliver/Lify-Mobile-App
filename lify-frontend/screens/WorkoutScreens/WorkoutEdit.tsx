@@ -28,6 +28,7 @@ interface Exercise {
   id: string;
   name: string;
   sets: ExerciseSet[];
+  position?: number; // Added position property as optional
 }
 
 interface Workout {
@@ -226,23 +227,46 @@ const WorkoutEdit = ({ route, navigation }: WorkoutEditProps) => {
 
     setSaving(true);
     
-    const updatedWorkout = {
-      name: workoutName,
-      exercises: exercises
-    };
+    try {
+      // Create properly formatted exercises for saving
+      const formattedExercises = exercises.map(exercise => {
+        // Include all essential fields for each exercise
+        return {
+          id: exercise.id,
+          name: exercise.name,
+          sets: exercise.sets.length,
+          reps: Math.round(exercise.sets.reduce((sum, set) => sum + (set.reps || 0), 0) / exercise.sets.length) || 0,
+          weight: Math.round(exercise.sets.reduce((sum, set) => sum + (set.weight || 0), 0) / exercise.sets.length) || 0,
+          // Keep position if it exists
+          position: exercise.position,
+          // Include any other fields that might be needed
+        };
+      });
 
-    const success = await routineHandlerRef.current.handleSaveEditedWorkout(workoutId, {
-      ...updatedWorkout,
-      exercises: updatedWorkout.exercises.map(exercise => ({
-        ...exercise,
-        sets: exercise.sets.length, // Transform sets array to its length
-      })),
-    });
-    
-    setSaving(false);
-    
-    if (success) {
-      navigation.goBack();
+      // Construct the workout object with name and exercises array
+      const updatedWorkout = {
+        name: workoutName,
+        exercises: formattedExercises
+      };
+      
+      console.log('Saving workout:', JSON.stringify(updatedWorkout, null, 2));
+      
+      // Call the handler to update the workout
+      const success = await routineHandlerRef.current.handleSaveEditedWorkout(workoutId, updatedWorkout);
+      
+      if (success) {
+        // Add a delay to ensure backend processing completes
+        setTimeout(() => {
+          navigation.goBack();
+        }, 300);
+      } else {
+        Alert.alert('Error', 'Failed to save workout changes. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error saving workout:', error);
+      Alert.alert('Error', 'An unexpected error occurred while saving.');
+    } finally {
+      setSaving(false);
     }
   };
 

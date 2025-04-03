@@ -175,35 +175,48 @@ class RoutineHandler {
     }>;
   }) => {
     try {
-      // Show loading indicator or disable button while saving
+      // Validate input data
+      if (!updatedWorkout.exercises || !Array.isArray(updatedWorkout.exercises)) {
+        console.error('Invalid exercises data:', updatedWorkout.exercises);
+        Alert.alert('Error', 'Invalid exercise data format');
+        return false;
+      }
+      
+      console.log('Saving updated workout:', JSON.stringify(updatedWorkout, null, 2));
       
       // Call API to update the workout
       const result = await updateWorkout(workoutId, updatedWorkout);
+      console.log('Update workout result:', JSON.stringify(result, null, 2));
+      
+      if (!result) {
+        throw new Error('Failed to update workout: Empty response');
+      }
       
       // Update local state after successful update
       this.setWorkouts(prevWorkouts => 
         prevWorkouts.map(workout => 
-          workout.id === workoutId ? { ...workout, ...result } : workout
+          workout.id === workoutId ? { 
+            ...workout, 
+            name: result.name || updatedWorkout.name,
+            exercises: result.exercises || updatedWorkout.exercises,
+            exercisePreview: result.exercisePreview || []
+          } : workout
         )
       );
       
-      // Update exercise previews for the edited workout
-      const exerciseNames = (result.exercisePreview ?? [])
+      // Update exercise previews using the result from API or the original data
+      const exerciseNames = ((result.exercisePreview || [])
         .map((exercise: any) => exercise.name)
-        .join(', ');
+        .join(', '));
       
-      const preview = 
-        exerciseNames.length > 50
-          ? `${exerciseNames.slice(0, 47)}...`
-          : exerciseNames || 'No exercises available';
-          
+      const preview = exerciseNames.length > 50
+        ? `${exerciseNames.slice(0, 47)}...`
+        : exerciseNames || 'No exercises available';
+        
       this.setExercisePreviews(prev => ({
         ...prev,
         [workoutId]: preview
       }));
-      
-      // Navigate back to workout list or details
-      this.navigation.goBack();
       
       return true;
     } catch (error) {

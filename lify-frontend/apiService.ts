@@ -117,14 +117,47 @@ export const getWorkout = async (workoutId: string) => {
   try {
     const token = await getAuthToken();
     console.log('Fetching workout details with token:', token);
+    
+    // First get the workout document
     const response = await axios.get(`https://lify-app-production.up.railway.app/api/workouts/${workoutId}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
-
-    // Ensure the backend response includes all necessary data
-    return response.data; // Directly return the backend response
+    
+    const workoutData = response.data;
+    
+    // If exercises array is empty, try to get the exercise preview data
+    if (!workoutData.exercises || workoutData.exercises.length === 0) {
+      console.log('No exercises found in workout data, checking workout list for preview data');
+      
+      // Get all workouts to find this one's preview data
+      const allWorkoutsResponse = await axios.get(`https://lify-app-production.up.railway.app/api/workouts`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      
+      const workouts = allWorkoutsResponse.data;
+      const thisWorkout = workouts.find((w: { id: string; exercisePreview?: { id: string; name: string }[] }) => w.id === workoutId);
+      
+      if (thisWorkout && thisWorkout.exercisePreview && thisWorkout.exercisePreview.length > 0) {
+        console.log('Found exercise preview data:', thisWorkout.exercisePreview);
+        
+        // Use the preview data to populate the exercises array
+        workoutData.exercises = thisWorkout.exercisePreview.map((ex: { id: string; name: string }) => ({
+          id: ex.id,
+          name: ex.name,
+          sets: 3,  // Default values
+          reps: 10,
+          weight: 0
+        }));
+        
+        console.log('Populated workout with exercises from preview:', workoutData.exercises);
+      }
+    }
+    
+    return workoutData;
   } catch (error) {
     console.error('Error fetching workout details:', error);
     throw error;
@@ -380,6 +413,8 @@ export const updateWorkout = async (workoutId: string, workoutData: any) => {
     const baseUrl = 'https://lify-app-production.up.railway.app';
     const url = `${baseUrl}/api/workouts/${workoutId}/complete`; // Using the complete endpoint from backend
     
+    console.log('Updating workout with data:', JSON.stringify(workoutData, null, 2));
+    
     const response = await axios.put(
       url,
       workoutData,
@@ -395,6 +430,7 @@ export const updateWorkout = async (workoutId: string, workoutData: any) => {
       throw new Error(`Failed to update workout: ${response.statusText}`);
     }
 
+    console.log('Workout updated successfully:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error updating workout:', error);
