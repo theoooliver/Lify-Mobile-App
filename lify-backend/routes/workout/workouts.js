@@ -157,6 +157,8 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     const batch = db.batch();
     const newExercises = []; // Array to store new exercises with IDs
     
+    const newExercises = []; // Array to store new exercises with IDs
+    
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
       const exerciseData = doc.data();
@@ -167,9 +169,24 @@ router.post('/:workoutId/duplicate', async (req, res) => {
         id: newExerciseRef.id,
         ...exerciseData
       });
+      const exerciseData = doc.data();
+      batch.set(newExerciseRef, exerciseData);
+      
+      // Store the new exercise with its ID
+      newExercises.push({
+        id: newExerciseRef.id,
+        ...exerciseData
+      });
     });
     
+    
     await batch.commit();
+
+    // Create exercise preview just like in the GET endpoint
+    const exercisePreview = newExercises.slice(0, 5).map(exercise => ({
+      id: exercise.id,
+      name: exercise.name,
+    }));
 
     console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
     res.status(201).json({ 
