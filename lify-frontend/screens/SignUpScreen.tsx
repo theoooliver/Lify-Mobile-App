@@ -23,6 +23,7 @@ import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 function SignUpScreen({ navigation }: { navigation: any }) {
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [date, setDate] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -88,6 +89,7 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       email,
       password,
       displayName: name,
+      username: username,
       dateOfBirth: isoDate,
     };
     
@@ -121,8 +123,8 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       const token = await user.getIdToken();
       setAuthToken(token);
       
-      // Navigate to Main screen
-      navigation.navigate('Main');
+      // Navigate to ProfileSetup screen instead of Main
+      navigation.navigate('ProfileSetup', { isFirstSetup: true });
     } catch (error) {
       if (error instanceof Error) {
         Alert.alert('Registration Error', error.message);
@@ -171,6 +173,21 @@ function SignUpScreen({ navigation }: { navigation: any }) {
                   onChangeText={setName}
                   placeholder="Your Name"
                   placeholderTextColor={COLORS.text.tertiary}
+                />
+              </View>
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons name="at" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  value={username}
+                  onChangeText={setUsername}
+                  placeholder="Choose a username"
+                  placeholderTextColor={COLORS.text.tertiary}
+                  autoCapitalize="none"
                 />
               </View>
             </View>
