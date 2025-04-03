@@ -349,6 +349,83 @@ router.put('/:workoutId', async (req, res) => {
   }
 });
 
+// Update an entire workout (name and exercises)
+router.put('/:workoutId/complete', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+    const { name, exercises } = req.body;
+
+    if (!name || !Array.isArray(exercises)) {
+      return res.status(400).json({ error: 'Name and exercises array are required' });
+    }
+
+    // Get references
+    const workoutRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId);
+
+    // Verify workout exists
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    // 1. Update workout name
+    await workoutRef.update({ name });
+
+    // 2. Get existing exercises
+    const exercisesSnapshot = await workoutRef.collection('exercises').get();
+    const existingExercises = {};
+    exercisesSnapshot.forEach(doc => {
+      existingExercises[doc.id] = doc.ref;
+    });
+
+    // 3. Use batch write for atomic operation
+    const batch = db.batch();
+
+    // 4. Process each exercise
+    const updatedExerciseIds = [];
+    const newExerciseIds = [];
+
+    for (const exercise of exercises) {
+      if (exercise.id && existingExercises[exercise.id]) {
+        // Update existing exercise
+        batch.set(existingExercises[exercise.id], exercise, { merge: false });
+        updatedExerciseIds.push(exercise.id);
+        delete existingExercises[exercise.id]; // Remove from tracking object
+      } else {
+        // Add new exercise
+        const newExerciseRef = workoutRef.collection('exercises').doc();
+        batch.set(newExerciseRef, exercise);
+        newExerciseIds.push(newExerciseRef.id);
+      }
+    }
+
+    // 5. Delete exercises that weren't in the updated list
+    Object.values(existingExercises).forEach(ref => {
+      batch.delete(ref);
+    });
+
+    // 6. Commit all changes
+    await batch.commit();
+
+    res.status(200).json({ 
+      message: 'Workout updated successfully',
+      workoutId,
+      name,
+      updatedExerciseIds,
+      newExerciseIds,
+      deletedExerciseCount: Object.keys(existingExercises).length
+    });
+  } catch (error) {
+    console.error('Error updating complete workout:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Search Requests:
 router.get('/search', async (req, res) => {
   try {
