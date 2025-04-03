@@ -155,14 +155,27 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     // Duplicate the exercises subcollection
     const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
     const batch = db.batch();
+    const newExercises = []; // Array to store new exercises with IDs
+    
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
-      batch.set(newExerciseRef, doc.data());
+      const exerciseData = doc.data();
+      batch.set(newExerciseRef, exerciseData);
+      
+      // Store the new exercise with its ID
+      newExercises.push({
+        id: newExerciseRef.id,
+        ...exerciseData
+      });
     });
+    
     await batch.commit();
 
     console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
-    res.status(201).json({ newWorkoutId: newWorkoutRef.id });
+    res.status(201).json({ 
+      newWorkoutId: newWorkoutRef.id,
+      exercises: newExercises // Include the exercises with their new IDs
+    });
   } catch (error) {
     console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
     res.status(500).json({ error: 'Failed to duplicate workout' });
