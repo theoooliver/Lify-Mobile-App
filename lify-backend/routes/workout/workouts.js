@@ -163,12 +163,18 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
       const exerciseData = doc.data();
-      batch.set(newExerciseRef, exerciseData);
       
-      // Store the new exercise with its ID
+      const updatedExerciseData = {
+        ...exerciseData,
+        position: exerciseData.position || 0, // Preserve position if exists
+        createdAt: new Date().toISOString()
+      };
+      
+      batch.set(newExerciseRef, updatedExerciseData);
+      
       newExercises.push({
         id: newExerciseRef.id,
-        ...exerciseData
+        ...updatedExerciseData
       });
     });
     
@@ -260,7 +266,7 @@ router.get('/:workoutId', async (req, res) => {
       .collection('workouts')
       .doc(workoutId)
       .collection('exercises')
-      .orderBy('createdAt', 'asc') // Add this line
+      .orderBy('position', 'asc')
       .get();
 
     const exercises = exercisesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -276,17 +282,35 @@ router.get('/:workoutId', async (req, res) => {
   }
 });
 
-
-// Add an exercise to a workout
+// Add an exercise to a workout with position
 router.post('/:workoutId/exercises', async (req, res) => {
   try {
     const uid = req.userId;
     const { workoutId } = req.params;
     const exercise = req.body;
-    // ADD THIS:
-    const exerciseWithTimestamp = {
+    
+    // Get current max position to place new exercise at the end
+    const lastExerciseSnapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .orderBy('position', 'desc')
+      .limit(1)
+      .get();
+    
+    // Calculate new position (10 apart to leave room for reordering)
+    let position = 10;
+    if (!lastExerciseSnapshot.empty) {
+      position = (lastExerciseSnapshot.docs[0].data().position || 0) + 10;
+    }
+    
+    // Add position field to exercise
+    const exerciseWithPosition = {
       ...exercise,
-      createdAt: new Date().toISOString() // Add creation time
+      position,
+      createdAt: new Date().toISOString() // Keep createdAt for reference
     };
     
     const workoutRef = db.collection('users').doc(uid).collection('workouts').doc(workoutId);
@@ -296,11 +320,12 @@ router.post('/:workoutId/exercises', async (req, res) => {
     }
 
     const exercisesCollectionRef = workoutRef.collection('exercises');
-    const newExerciseRef = await exercisesCollectionRef.add(exerciseWithTimestamp); // Use timestamped version
+    const newExerciseRef = await exercisesCollectionRef.add(exerciseWithPosition);
 
     res.status(201).json({ 
       message: 'Exercise added successfully.',
       exerciseId: newExerciseRef.id,
+      position
     });
   } catch (error) {
     console.error('Error adding exercise:', error);
@@ -347,6 +372,38 @@ router.put('/:workoutId/exercises/:exerciseId', async (req, res) => {
     res.status(200).json({ message: 'Exercise updated successfully.' });
   } catch (error) {
     console.error('Error updating exercise:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Reorder an exercise (move up or down in list)
+router.post('/:workoutId/exercises/:exerciseId/reorder', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId, exerciseId } = req.params;
+    const { newPosition } = req.body;
+    
+    if (newPosition === undefined || typeof newPosition !== 'number') {
+      return res.status(400).json({ error: 'newPosition is required and must be a number' });
+    }
+
+    const exerciseRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+
+    const exerciseDoc = await exerciseRef.get();
+    if (!exerciseDoc.exists) {
+      return res.status(404).json({ error: 'Exercise not found' });
+    }
+
+    await exerciseRef.update({ position: newPosition });
+    res.status(200).json({ message: 'Exercise reordered successfully' });
+  } catch (error) {
+    console.error('Error reordering exercise:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -551,5 +608,67 @@ router.delete('/:workoutId', async (req, res) => {
     res.status(500).json({ error: 'Failed to delete workout. Please try again later.' });
   }
 });
+
+// Run this once as an admin function or endpoint
+async function backfillCreatedAt(userId) {
+  const workoutsSnapshot = await db
+    .collection('users')
+    .doc(userId)
+    .collection('workouts')
+    .get();
+    
+  for (const workoutDoc of workoutsSnapshot.docs) {
+    const exercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
+    const batch = db.batch();
+    let count = 0;
+    
+    exercisesSnapshot.docs.forEach((doc, index) => {
+      const data = doc.data();
+      if (!data.createdAt) {
+        // Add timestamps spaced 1 second apart to preserve order
+        batch.update(doc.ref, { 
+          createdAt: new Date(Date.now() - (index * 1000)).toISOString() 
+        });
+        count++;
+      }
+    });
+    
+    if (count > 0) {
+      await batch.commit();
+      console.log(`Updated ${count} exercises in workout ${workoutDoc.id}`);
+    }
+  }
+}
+
+// Backfill position values for exercises
+async function backfillPositions(userId) {
+  const workoutsSnapshot = await db
+    .collection('users')
+    .doc(userId)
+    .collection('workouts')
+    .get();
+    
+  for (const workoutDoc of workoutsSnapshot.docs) {
+    // Get exercises ordered by createdAt first
+    const exercisesSnapshot = await workoutDoc.ref
+      .collection('exercises')
+      .orderBy('createdAt', 'asc')
+      .get();
+    
+    if (exercisesSnapshot.empty) continue;
+    
+    const batch = db.batch();
+    let position = 10;
+    
+    exercisesSnapshot.docs.forEach((doc) => {
+      // Set position with 10-unit gaps
+      batch.update(doc.ref, { position });
+      position += 10;
+    });
+    
+    await batch.commit();
+    console.log(`Updated positions for ${exercisesSnapshot.docs.length} exercises in workout ${workoutDoc.id}`);
+  }
+}
 
 module.exports = router;
