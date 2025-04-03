@@ -77,16 +77,20 @@ router.post('/', async (req, res) => {
     // Add position field to each exercise (10, 20, 30, etc.)
     exercises.forEach((exercise, index) => {
       const exerciseRef = exercisesCollectionRef.doc();
-      const position = (index + 1) * 10; // Position with gaps of 10
+      const position = (index + 1) * 10;
       
-      // Add position and timestamp
-      const exerciseWithPosition = {
+      const exerciseWithDefaults = {
         ...exercise,
+        sets: exercise.sets ?? 0,
+        reps: exercise.reps ?? 0,
+        weight: exercise.weight ?? 0,
         position,
+        restTimer: exercise.restTimer ?? 60, // Default rest time 60 seconds
+        timerEnabled: exercise.timerEnabled ?? true, // Whether timer is enabled
         createdAt: new Date().toISOString()
       };
       
-      batch.set(exerciseRef, exerciseWithPosition);
+      batch.set(exerciseRef, exerciseWithDefaults);
     });
 
     await batch.commit();
@@ -178,7 +182,9 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       // Make sure to keep the position value when duplicating
       const exerciseWithPosition = {
         ...exerciseData,
-        // If position doesn't exist, generate one based on index
+        sets: exerciseData.sets ?? 0,    // Default to 0
+        reps: exerciseData.reps ?? 0,    // Default to 0
+        weight: exerciseData.weight ?? 0, // Default to 0
         position: exerciseData.position || (newExercises.length * 10 + 10),
         createdAt: new Date().toISOString()
       };
@@ -352,10 +358,15 @@ router.post('/:workoutId/exercises', async (req, res) => {
       nextPosition = highestPosition + 10; // Use gap of 10 for easier reordering later
     }
 
-    // Add position to the exercise data
+    // Add position to the exercise data with defaults for sets, reps, and weight
     const exerciseWithPosition = {
       ...exercise,
+      sets: exercise.sets ?? 0,     // Default to 0 if not provided
+      reps: exercise.reps ?? 0,     // Default to 0 if not provided
+      weight: exercise.weight ?? 0, // Also default weight to 0
       position: nextPosition,
+      restTimer: exercise.restTimer ?? 60, // Default rest time 60 seconds
+      timerEnabled: exercise.timerEnabled ?? true, // Whether timer is enabled
       createdAt: new Date().toISOString() // Keep timestamp for reference
     };
 
@@ -703,6 +714,167 @@ router.post('/migrate/add-positions', async (req, res) => {
     });
   } catch (error) {
     console.error('Error during migration:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Log timer information for an exercise
+router.post('/:workoutId/exercises/:exerciseId/timer', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId, exerciseId } = req.params;
+    const { duration, setNumber } = req.body;
+    
+    if (duration === undefined || typeof duration !== 'number') {
+      return res.status(400).json({ error: 'duration is required and must be a number' });
+    }
+    
+    const exerciseRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+      
+    const exerciseDoc = await exerciseRef.get();
+    if (!exerciseDoc.exists) {
+      return res.status(404).json({ error: 'Exercise not found' });
+    }
+    
+    // Create a new timer log entry
+    const timerLog = {
+      duration,
+      setNumber: setNumber || 0,
+      timestamp: new Date().toISOString()
+    };
+    
+    // Update the exercise with the new timer log
+    await exerciseRef.update({
+      restTimer: duration, // Update default rest timer for future sets
+      timerLogs: admin.firestore.FieldValue.arrayUnion(timerLog)
+    });
+    
+    res.status(200).json({ 
+      message: 'Timer information saved successfully',
+      timerLog
+    });
+  } catch (error) {
+    console.error('Error saving timer information:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Manage timer settings for an exercise
+router.put('/:workoutId/exercises/:exerciseId/timer', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId, exerciseId } = req.params;
+    const { restTimer, timerEnabled } = req.body;
+    
+    if (restTimer === undefined && timerEnabled === undefined) {
+      return res.status(400).json({ error: 'No timer settings provided to update' });
+    }
+    
+    // Validate inputs
+    if (restTimer !== undefined && (typeof restTimer !== 'number' || restTimer < 0)) {
+      return res.status(400).json({ error: 'restTimer must be a non-negative number' });
+    }
+    
+    if (timerEnabled !== undefined && typeof timerEnabled !== 'boolean') {
+      return res.status(400).json({ error: 'timerEnabled must be a boolean' });
+    }
+    
+    const exerciseRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+      
+    const exerciseDoc = await exerciseRef.get();
+    if (!exerciseDoc.exists) {
+      return res.status(404).json({ error: 'Exercise not found' });
+    }
+    
+    // Build update object
+    const updateData = {};
+    if (restTimer !== undefined) updateData.restTimer = restTimer;
+    if (timerEnabled !== undefined) updateData.timerEnabled = timerEnabled;
+    
+    // Update the exercise
+    await exerciseRef.update(updateData);
+    
+    res.status(200).json({ 
+      message: 'Timer settings updated successfully',
+      exerciseId,
+      ...updateData
+    });
+  } catch (error) {
+    console.error('Error updating timer settings:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Log completed sets with timing data
+router.post('/:workoutId/exercises/:exerciseId/completedSet', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId, exerciseId } = req.params;
+    const { setNumber, weight, reps, duration } = req.body;
+    
+    if (setNumber === undefined || typeof setNumber !== 'number') {
+      return res.status(400).json({ error: 'setNumber is required and must be a number' });
+    }
+    
+    const exerciseRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId)
+      .collection('exercises')
+      .doc(exerciseId);
+      
+    const exerciseDoc = await exerciseRef.get();
+    if (!exerciseDoc.exists) {
+      return res.status(404).json({ error: 'Exercise not found' });
+    }
+    
+    // Create a completed set record
+    const completedSet = {
+      setNumber,
+      weight: weight ?? 0,
+      reps: reps ?? 0,
+      duration: duration ?? 0,  // How long the rest was
+      timestamp: new Date().toISOString()
+    };
+    
+    // Get existing completed sets or initialize empty array
+    const exerciseData = exerciseDoc.data();
+    const completedSets = exerciseData.completedSets || [];
+    
+    // Add or update the set
+    const existingIndex = completedSets.findIndex(set => set.setNumber === setNumber);
+    if (existingIndex >= 0) {
+      completedSets[existingIndex] = completedSet;
+    } else {
+      completedSets.push(completedSet);
+    }
+    
+    // Sort by set number
+    completedSets.sort((a, b) => a.setNumber - b.setNumber);
+    
+    // Update the exercise
+    await exerciseRef.update({ completedSets });
+    
+    res.status(200).json({ 
+      message: 'Completed set recorded successfully',
+      exerciseId,
+      completedSet
+    });
+  } catch (error) {
+    console.error('Error recording completed set:', error);
     res.status(500).json({ error: error.message });
   }
 });
