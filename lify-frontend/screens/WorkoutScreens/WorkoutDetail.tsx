@@ -43,59 +43,61 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
   const [lastSessionData, setLastSessionData] = useState<LastSessionData | null>(null);
   const [loadingLastSession, setLoadingLastSession] = useState(false);
 
-  const fetchWorkoutDetails = async () => {
-    try {
-      console.log('Fetching workout with ID:', workoutId);
-      const workoutData = await getWorkout(workoutId);
-      
-      // Log the original order from the backend
-      if (workoutData.exercises && workoutData.exercises.length > 0) {
-        console.log('Original exercise order from backend:', 
-          workoutData.exercises.map((ex: Exercise) => ex.name).join(' → '));
-      }
-
-      // Preserve the original order fetched from the backend
-      workoutData.exercisePreview = workoutData.exercises.map((ex: Exercise) => ({
-        id: ex.id,
-        name: ex.name,
-      }));
-
-      // Update state with the workout data without re-sorting
-      setWorkout(workoutData);
-      setOrderedExerciseIds(workoutData.exercises.map((exercise: Exercise) => exercise.id));
-      
-      await fetchLastSessionData();
-    } catch (error) {
-      console.error('Error fetching workout details:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchLastSessionData = async () => {
-    try {
-      setLoadingLastSession(true);
-      console.log('Attempting to fetch last session data for workout:', workoutId);
-      const lastSession = await getLastCompletedSession(workoutId);
-      
-      // Only set data if we got something back
-      if (lastSession) {
-        console.log('Successfully retrieved last session data:', lastSession);
-        setLastSessionData(lastSession);
-      } else {
-        console.log('No previous sessions found for this workout');
-        setLastSessionData(null);
-      }
-    } catch (error) {
-      console.error('Error fetching last session data:', error);
-      setLastSessionData(null);
-    } finally {
-      setLoadingLastSession(false);
-    }
-  };
-
   useEffect(() => {
-    fetchWorkoutDetails();
+    const loadWorkoutDetails = async () => {
+      try {
+        setLoading(true);
+        console.log('Fetching workout details for ID:', workoutId);
+        const workoutData = await getWorkout(workoutId);
+        
+        // Debug log the full workout data structure
+        console.log('Received workout data:', JSON.stringify(workoutData, null, 2));
+        
+        // Enhanced error handling for empty exercises
+        if (!workoutData.exercises || !Array.isArray(workoutData.exercises) || workoutData.exercises.length === 0) {
+          console.error('No exercises found in workout data, but preview shows exercises. This may be a data sync issue.');
+          
+          // Try to get preview data from the route params if available
+          const previewData = route.params?.exercisePreview;
+          if (previewData) {
+            console.log('Using preview data from route params:', previewData);
+            
+            // Create dummy exercises from preview data
+            workoutData.exercises = [{
+              id: 'placeholder-1',
+              name: 'Loading exercises...',
+              sets: 3, 
+              reps: 10
+            }];
+          }
+        }
+        
+        setWorkout(workoutData);
+        
+        // Try to fetch the last completed session for this workout
+        try {
+          console.log('Attempting to fetch last session data for workout:', workoutId);
+          const lastSessionData = await getLastCompletedSession(workoutId);
+          if (lastSessionData) {
+            console.log('Successfully retrieved last session data:', JSON.stringify(lastSessionData, null, 2));
+            setLastSessionData(lastSessionData);
+          } else {
+            console.log('No previous session data found for this workout');
+          }
+        } catch (sessionError) {
+          console.error('Error fetching last session:', sessionError);
+        }
+      } catch (error) {
+        console.error('Error loading workout details:', error);
+        Alert.alert('Error', 'Failed to load workout details');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (workoutId) {
+      loadWorkoutDetails();
+    }
   }, [workoutId]);
 
   const getOrderedExerciseIds = () => {
@@ -188,19 +190,32 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     );
   }
 
-  if (!workout) {
+  if (!workout || !workout.exercises || workout.exercises.length === 0) {
     return (
-      <View style={styles.loadingContainer}>
-        <Text style={styles.errorText}>Workout not found.</Text>
-      </View>
-    );
-  }
-
-  if (workout.exercises.length === 0) {
-    return (
-      <View style={styles.loadingContainer}>
-        <Text style={styles.errorText}>No exercises found.</Text>
-      </View>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar backgroundColor={COLORS.background} barStyle="dark-content" />
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-left" size={24} color={COLORS.primary} />
+        </TouchableOpacity>
+        
+        <View style={styles.container}>
+          <Text style={styles.title}>{workout?.name || 'Workout'}</Text>
+          
+          <View style={styles.errorContainer}>
+            <MaterialCommunityIcons name="dumbbell-off" size={50} color={COLORS.text.secondary} />
+            <Text style={styles.errorText}>No exercises found for this workout.</Text>
+            <Text style={styles.errorSubText}>
+              We found a preview but no exercise details. This might be a data sync issue.
+            </Text>
+            <TouchableOpacity 
+              style={styles.addExercisesButton}
+              onPress={() => navigation.navigate('WorkoutEdit', { workoutId: workoutId })}
+            >
+              <Text style={styles.addExercisesButtonText}>Edit Workout</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -277,10 +292,10 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
         </TouchableOpacity>
         
         <View style={styles.exercisesContainer}>
-          {workout.exercises.length > 0 ? (
+          {workout.exercises && workout.exercises.length > 0 ? (
             <FlatList
               data={workout.exercises}
-              keyExtractor={(item) => item.id}
+              keyExtractor={(item) => item.id || item.name}
               renderItem={({ item }) => {
                 const lastExerciseData = getLastSessionExerciseData(item.id);
                 
@@ -323,7 +338,16 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
               contentContainerStyle={styles.flatListContent}
             />
           ) : (
-            <Text style={styles.errorText}>No exercises found.</Text>
+            <View style={styles.errorContainer}>
+              <MaterialCommunityIcons name="dumbbell-off" size={50} color={COLORS.text.secondary} />
+              <Text style={styles.errorText}>No exercises found for this workout.</Text>
+              <TouchableOpacity 
+                style={styles.addExercisesButton}
+                onPress={() => navigation.navigate('WorkoutEdit', { workoutId: workoutId })}
+              >
+                <Text style={styles.addExercisesButtonText}>Add Exercises</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </View>
@@ -382,6 +406,13 @@ const styles = StyleSheet.create({
     color: COLORS.error,
     textAlign: 'center',
     marginTop: SPACING.l,
+  },
+  errorSubText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.secondary,
+    textAlign: 'center',
+    marginTop: SPACING.s,
+    marginBottom: SPACING.m,
   },
   title: {
     ...TYPOGRAPHY.h1,
@@ -499,6 +530,22 @@ const styles = StyleSheet.create({
   lastSessionValue: {
     ...TYPOGRAPHY.caption,
     color: COLORS.text.tertiary,
+  },
+  errorContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+    marginTop: SPACING.xl,
+  },
+  addExercisesButton: {
+    backgroundColor: COLORS.primary,
+    padding: SPACING.m,
+    borderRadius: 10,
+    marginTop: SPACING.l,
+  },
+  addExercisesButtonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
 });
 

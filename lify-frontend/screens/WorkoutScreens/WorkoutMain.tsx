@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout } from '../../apiService';
+import { getWorkouts } from '../../apiService';
 import { auth } from '../../firebaseConfig';
 import WorkoutCard from '../../components/WorkoutCard';
+import RoutineHandler from '../../components/RoutineHandler';
 import { useFocusEffect } from '@react-navigation/native';
 import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../../styles/StyleSystem';
 
@@ -31,13 +32,22 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredWorkouts, setFilteredWorkouts] = useState<Workout[]>([]);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
-  const [optionsModalVisible, setOptionsModalVisible] = useState(false); // Add state for modal visibility
+  const [optionsModalVisible, setOptionsModalVisible] = useState(false);
+  
+  // Create a ref for the RoutineHandler to persist across renders
+  const routineHandlerRef = useRef(
+    new RoutineHandler({
+      navigation,
+      setWorkouts,
+      setExercisePreviews
+    })
+  );
 
   const fetchWorkouts = async () => {
     try {
-      const data = await getWorkouts(); // Fetch workouts with exercise previews from the backend
-      console.log('Fetched workouts:', data); // Debug log for fetched workouts
-      setWorkouts(data); // Directly set the workouts as they already include exercise previews
+      const data = await getWorkouts();
+      console.log('Fetched workouts:', data);
+      setWorkouts(data);
     } catch (error) {
       console.error('Error fetching workouts:', error);
     } finally {
@@ -56,8 +66,8 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
           exerciseNames.length > 50 ? `${exerciseNames.slice(0, 47)}...` : exerciseNames || 'No exercises available';
       });
 
-      console.log('Exercise previews:', previews); // Debug log for exercise previews
-      setExercisePreviews(previews); // Update state with fetched previews
+      console.log('Exercise previews:', previews);
+      setExercisePreviews(previews);
     } catch (error) {
       console.error('Error loading exercise previews:', error);
     }
@@ -71,18 +81,9 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   useFocusEffect(
     React.useCallback(() => {
-      fetchWorkouts(); // Fetch workouts whenever the screen is focused
+      fetchWorkouts();
     }, [])
   );
-
-  const handleDeleteWorkout = async (workoutId: string) => {
-    try {
-      await deleteWorkout(workoutId);
-      setWorkouts((prevWorkouts) => prevWorkouts.filter((workout) => workout.id !== workoutId));
-    } catch (error) {
-      console.error('Error deleting workout:', error);
-    }
-  };
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -96,77 +97,6 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
     checkAuth();
   }, [navigation]);
-
-  const handleWorkoutPress = (workoutId: string, orderedExerciseIds: string[]) => {
-    navigation.navigate('WorkoutDetail', { workoutId, orderedExerciseIds });
-  };
-
-  const handleStartRoutine = async (workoutId: string) => {
-    try {
-      const response = await createWorkoutSession(workoutId); // Create a new workout session
-      navigation.navigate('WorkoutDetail', { workoutId, startRoutine: true, sessionId: response.sessionId }); // Pass sessionId
-    } catch (error) {
-      console.error('Error starting workout session:', error);
-      Alert.alert('Error', 'Failed to start the workout session. Please try again.');
-    }
-  };
-
-  const handleDuplicateWorkout = async (workoutId: string) => {
-    try {
-      console.log('Duplicating workout with ID:', workoutId);
-
-      const baseUrl = 'https://lify-app-production.up.railway.app';
-      const url = `${baseUrl}/api/workouts/${workoutId}/duplicate`;
-      console.log('Sending duplicate request to:', url);
-
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
-        },
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Error response from server:', errorText);
-        throw new Error(`Failed to duplicate workout: ${response.statusText}`);
-      }
-
-      const duplicatedWorkout = await response.json();
-      console.log('Duplicated workout:', duplicatedWorkout);
-
-      // Extract exercise preview directly from duplication response
-      const initialExerciseNames = (duplicatedWorkout.exercisePreview ?? [])
-        .map((exercise: any) => exercise.name)
-        .join(', ');
-      
-      const initialPreview = 
-        initialExerciseNames.length > 50
-          ? `${initialExerciseNames.slice(0, 47)}...`
-          : initialExerciseNames || 'No exercises available';
-      
-      // Add the duplicated workout to the state
-      setWorkouts((prevWorkouts) => [duplicatedWorkout, ...prevWorkouts]);
-      
-      // Set the preview immediately from the duplication response
-      setExercisePreviews((prev) => ({ 
-        ...prev, 
-        [duplicatedWorkout.id]: initialPreview 
-      }));
-      
-      console.log(`Set preview for ${duplicatedWorkout.id} to: ${initialPreview}`);
-      
-      // No need for additional fetches - the duplication response has all we need
-    } catch (error) {
-      if (error instanceof Error) {
-        console.error('Error duplicating workout:', error.message);
-      } else {
-        console.error('Error duplicating workout:', error);
-      }
-      Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
-    }
-  };
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -183,18 +113,21 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const toggleSearch = () => {
     setIsSearchVisible((prev) => !prev);
     if (isSearchVisible) {
-      setSearchQuery(''); // Clear search query when hiding the search input
+      setSearchQuery('');
     }
   };
 
   useEffect(() => {
-    setFilteredWorkouts(workouts); // Initialize filtered workouts with all workouts
+    setFilteredWorkouts(workouts);
   }, [workouts]);
 
   const closeOptionsModal = () => {
     console.log('Closing options modal...');
-    setOptionsModalVisible(false); // Ensure the state is updated
+    setOptionsModalVisible(false);
   };
+
+  // Get the handler methods from the ref
+  const routineHandler = routineHandlerRef.current;
 
   if (loading) {
     return (
@@ -255,10 +188,14 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                 <WorkoutCard
                   name={item.name}
                   preview={exercisePreviews[item.id] || 'Loading...'}
-                  onPress={() => handleWorkoutPress(item.id, item.exercises)}
-                  onDelete={() => handleDeleteWorkout(item.id)}
-                  onStartRoutine={() => handleStartRoutine(item.id)}
-                  onDuplicate={() => handleDuplicateWorkout(item.id)}
+                  onPress={() => routineHandler.handleWorkoutPress(
+                    item.id, 
+                    item.exercises
+                  )}
+                  onDelete={() => routineHandler.handleDeleteWorkout(item.id)}
+                  onStartRoutine={() => routineHandler.handleStartRoutine(item.id)}
+                  onDuplicate={() => routineHandler.handleDuplicateWorkout(item.id)}
+                  onEdit={() => routineHandler.handleEditWorkout(item.id)} // Add the edit handler
                 />
               )}
               keyboardShouldPersistTaps="handled"

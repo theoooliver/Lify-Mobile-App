@@ -12,9 +12,18 @@ interface WorkoutCardProps {
   onDelete: () => void;
   onStartRoutine?: () => Promise<void>;
   onDuplicate: () => void;
+  onEdit: () => void; // Add this new prop
 }
 
-const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDelete, onStartRoutine, onDuplicate }) => {
+const WorkoutCard: React.FC<WorkoutCardProps> = ({ 
+  name, 
+  preview, 
+  onPress, 
+  onDelete, 
+  onStartRoutine, 
+  onDuplicate,
+  onEdit // Add the new prop to the function parameters
+}) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const toggleModal = () => {
@@ -80,7 +89,10 @@ const WorkoutCard: React.FC<WorkoutCardProps> = ({ name, preview, onPress, onDel
               <Text style={styles.modalOptionText}>Duplicate Routine</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.modalOption} onPress={() => Alert.alert('Edit Routine')}>
+            <TouchableOpacity style={styles.modalOption} onPress={() => {
+              setIsModalVisible(false);
+              onEdit(); // Call the edit handler instead of just showing an alert
+            }}>
               <MaterialCommunityIcons name="file-document-edit-outline" size={24} color={COLORS.text.primary} style={styles.modalOptionIcon} />
               <Text style={styles.modalOptionText}>Edit Routine</Text>
             </TouchableOpacity>
