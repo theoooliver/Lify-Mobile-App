@@ -205,7 +205,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
   }
 });
 
-// Get all workouts for a user with exercise previews
+// Fix the GET / endpoint to fetch exercises without requiring createdAt
 router.get('/', async (req, res) => {
   try {
     const snapshot = await db
@@ -219,20 +219,19 @@ router.get('/', async (req, res) => {
       snapshot.docs.map(async (doc) => {
         const workoutData = { id: doc.id, ...doc.data() };
 
-        // Fetch a preview of exercises
+        // CHANGED: Remove orderBy to get ALL exercises regardless of fields
         const exercisesSnapshot = await db
           .collection('users')
           .doc(req.userId)
           .collection('workouts')
           .doc(doc.id)
           .collection('exercises')
-          .orderBy('createdAt', 'asc') // Order by createdAt to get the latest exercises first
-          .limit(5) // Adjust the limit as needed
+          .limit(5)
           .get();
 
         const exercisePreview = exercisesSnapshot.docs.map((exerciseDoc) => ({
           id: exerciseDoc.id,
-          name: exerciseDoc.data().name,
+          name: exerciseDoc.data().name || 'Unnamed Exercise',
         }));
 
         // Add the exercise preview to the workout data
@@ -271,7 +270,7 @@ router.get('/:workoutId', async (req, res) => {
       .collection('workouts')
       .doc(workoutId)
       .collection('exercises')
-      .orderBy('position', 'asc')
+      .orderBy('position', 'asc') // For workout details (GET /:workoutId) - uses position
       .get();
 
     const exercises = exercisesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
