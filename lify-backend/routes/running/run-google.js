@@ -109,7 +109,7 @@ router.get('/google-route', async (req, res) => {
       waypoints,
       mode: 'walking',
       alternatives: true,
-      avoid: 'highways,ferries', // Remove space between values
+      avoid: 'highways,indoor', // Remove space between values
       units: 'metric',
       key: googleMapsApiKey,
     };
@@ -144,13 +144,12 @@ router.get('/google-route', async (req, res) => {
   }
 });
 
-// Helper function to generate circle waypoints
+// Helper function to generate circle waypoints - IMPROVED FOR CAMPUS
 function generateCircleWaypoints(startLat, startLng, distance, startBearing) {
-  // Use more points but place them more naturally
-  const numPoints = 3; // Just 3 points is often enough
+  // Fix: Use evenly distributed angles (120° apart) for a better circle
   const points = [];
   
-  // Create points for a more natural running loop
+  // Create points for a more natural running loop - use main paths
   const radius = distance / (2 * Math.PI);
   
   // First point - ahead on bearing
@@ -161,23 +160,23 @@ function generateCircleWaypoints(startLat, startLng, distance, startBearing) {
   );
   points.push(`${point1.latitude},${point1.longitude}`);
   
-  // Second point - roughly 120 degrees clockwise
+  // Second point - 120 degrees clockwise (not 180)
   const point2 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
     radius,
-    (startBearing + 180) % 360
+    (startBearing + 120) % 360
   );
   points.push(`${point2.latitude},${point2.longitude}`);
   
-  // Third point - roughly 240 degrees clockwise
+  // Third point - 240 degrees clockwise (not 270)
   const point3 = geolib.computeDestinationPoint(
     { latitude: startLat, longitude: startLng },
     radius,
-    (startBearing + 270) % 360
+    (startBearing + 240) % 360
   );
   points.push(`${point3.latitude},${point3.longitude}`);
   
-  return points.join('|'); // Remove optimize:true prefix
+  return points.join('|');
 }
 
 // Helper function to generate figure-8 waypoints
