@@ -1,19 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
-import { auth } from '../firebaseConfig'; // Adjust the path accordingly
+import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ScrollView, ActivityIndicator } from 'react-native';
+import { auth } from '../firebaseConfig';
 import { getFirestore, doc, getDoc } from 'firebase/firestore';
-import { signOut, updateProfile, updatePassword } from 'firebase/auth';
-import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
+import { signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
-const firestore = getFirestore(); // Initialize Firestore
+const firestore = getFirestore();
 
 function ProfileScreen({ navigation }: { navigation: any }) {
   const user = auth.currentUser;
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -36,115 +41,250 @@ function ProfileScreen({ navigation }: { navigation: any }) {
   }, [user]);
 
   const formatDate = (dateString: string) => {
-    if (!dateString) return 'Invalid Date'; // Handle empty or undefined date strings
-    const date = new Date(dateString); // Create a Date object from the date string
-    const month = String(date.getUTCMonth() + 1).padStart(2, '0'); // Get the month and pad to two digits
-    const day = String(date.getUTCDate()).padStart(2, '0'); // Get the day and pad to two digits
-    const year = date.getUTCFullYear(); // Get the full year
-    return `${month}/${day}/${year}`; // Return the date in MM/DD/YYYY format
+    if (!dateString) return 'Not set';
+    const date = new Date(dateString);
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    const year = date.getUTCFullYear();
+    return `${month}/${day}/${year}`;
   };
 
   const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      navigation.replace('Login');
-    } catch (error) {
-      console.error('Logout failed', error);
-    }
+    Alert.alert(
+      'Confirm Logout',
+      'Are you sure you want to log out?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Logout',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              await signOut(auth);
+              navigation.replace('Login');
+            } catch (error) {
+              console.error('Logout failed', error);
+              Alert.alert('Error', 'Failed to log out');
+            } finally {
+              setLoading(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   const handleUpdateProfile = async () => {
-    if (password !== confirmPassword) {
+    if (password && password !== confirmPassword) {
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
 
     try {
+      setLoading(true);
       if (user) {
-        await updateProfile(user, { displayName });
-        if (password) {
-          await updatePassword(user, password);
+        // Update display name
+        if (displayName !== user.displayName) {
+          await updateProfile(user, { displayName });
         }
+
+        // Update password if provided
+        if (password && currentPassword) {
+          try {
+            // Re-authenticate user before changing password
+            const credential = EmailAuthProvider.credential(
+              user.email || '',
+              currentPassword
+            );
+            await reauthenticateWithCredential(user, credential);
+            await updatePassword(user, password);
+          } catch (error) {
+            console.error('Error updating password:', error);
+            Alert.alert('Error', 'Failed to update password. Please check your current password.');
+            setLoading(false);
+            return;
+          }
+        }
+
+        Alert.alert('Success', 'Profile updated successfully');
+        setIsEditing(false);
+        setPassword('');
+        setCurrentPassword('');
+        setConfirmPassword('');
       }
-      console.log('Profile updated:', { displayName, password });
-      setIsEditing(false);
     } catch (error) {
       console.error('Profile update failed', error);
+      Alert.alert('Error', 'Failed to update profile');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleDiscardChanges = () => {
     setDisplayName(user?.displayName || '');
     setPassword('');
+    setCurrentPassword('');
     setConfirmPassword('');
     setIsEditing(false);
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Icon name="arrow-left" size={30} color="#3D8E33" />
+      <LinearGradient
+        colors={[COLORS.primaryDark, COLORS.primary]}
+        style={styles.header}
+      >
+        <TouchableOpacity 
+          style={styles.backButton} 
+          onPress={() => navigation.goBack()}
+        >
+          <View style={styles.iconContainer}>
+            <Icon name="arrow-left" size={20} color={COLORS.text.onPrimary} />
+          </View>
         </TouchableOpacity>
-      </View>
-      <View style={styles.contentContainer}>
-        <Text style={styles.title}>User Information</Text>
-        {user ? (
-          <>
+        <Text style={styles.headerTitle}>Profile</Text>
+        <View style={styles.headerRight} />
+      </LinearGradient>
+
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+          </View>
+        ) : (
+          <View style={styles.contentContainer}>
+            <View style={styles.avatarContainer}>
+              <View style={styles.avatar}>
+                <MaterialCommunityIcons name="account" size={60} color={COLORS.primary} />
+              </View>
+              {user && <Text style={styles.username}>{user.displayName || 'User'}</Text>}
+            </View>
+
             {isEditing ? (
-              <>
-                <TextInput
-                  style={styles.input}
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  placeholder="Name"
-                  placeholderTextColor="#999"
-                />
-                <TextInput
-                  style={styles.input}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="New Password"
-                  placeholderTextColor="#999"
-                  secureTextEntry
-                />
-                <TextInput
-                  style={styles.input}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  placeholder="Confirm Password"
-                  placeholderTextColor="#999"
-                  secureTextEntry
-                />
+              <View style={styles.editForm}>
+                <Text style={styles.sectionTitle}>Edit Profile</Text>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Display Name</Text>
+                  <View style={styles.inputContainer}>
+                    <MaterialCommunityIcons name="account-edit" size={20} color={COLORS.text.secondary} />
+                    <TextInput
+                      style={styles.input}
+                      value={displayName}
+                      onChangeText={setDisplayName}
+                      placeholder="Name"
+                      placeholderTextColor={COLORS.text.tertiary}
+                    />
+                  </View>
+                </View>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Current Password (required to change password)</Text>
+                  <View style={styles.inputContainer}>
+                    <MaterialCommunityIcons name="lock" size={20} color={COLORS.text.secondary} />
+                    <TextInput
+                      style={styles.input}
+                      value={currentPassword}
+                      onChangeText={setCurrentPassword}
+                      placeholder="Current Password"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>New Password</Text>
+                  <View style={styles.inputContainer}>
+                    <MaterialCommunityIcons name="lock-plus" size={20} color={COLORS.text.secondary} />
+                    <TextInput
+                      style={styles.input}
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="New Password"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Confirm New Password</Text>
+                  <View style={styles.inputContainer}>
+                    <MaterialCommunityIcons name="lock-check" size={20} color={COLORS.text.secondary} />
+                    <TextInput
+                      style={styles.input}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Confirm Password"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+                
                 <View style={styles.buttonContainer}>
                   <TouchableOpacity style={styles.saveButton} onPress={handleUpdateProfile}>
-                    <Text style={styles.saveButtonText}>Save</Text>
+                    <MaterialCommunityIcons name="content-save" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+                    <Text style={styles.saveButtonText}>Save Changes</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.discardButton} onPress={handleDiscardChanges}>
-                    <Text style={styles.discardButtonText}>Discard</Text>
+                  
+                  <TouchableOpacity style={styles.cancelButton} onPress={handleDiscardChanges}>
+                    <MaterialCommunityIcons name="cancel" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
                   </TouchableOpacity>
                 </View>
-              </>
+              </View>
             ) : (
-              <>
-                <Text style={styles.text}>Name: {user.displayName || 'User'}</Text>
-                <Text style={styles.text}>Email: {user.email}</Text>
-                <Text style={styles.text}>Date of Birth: {dateOfBirth}</Text>
+              <View style={styles.profileInfo}>
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Account Information</Text>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="email" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Email</Text>
+                      <Text style={styles.infoValue}>{user?.email || 'Not available'}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="calendar" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Date of Birth</Text>
+                      <Text style={styles.infoValue}>{dateOfBirth}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="clock-time-eight" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Account Created</Text>
+                      <Text style={styles.infoValue}>
+                        {user?.metadata.creationTime 
+                          ? new Date(user.metadata.creationTime).toLocaleDateString() 
+                          : 'Not available'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                
                 <View style={styles.buttonContainer}>
                   <TouchableOpacity style={styles.editButton} onPress={() => setIsEditing(true)}>
+                    <MaterialCommunityIcons name="account-edit" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
                     <Text style={styles.editButtonText}>Edit Profile</Text>
                   </TouchableOpacity>
+                  
                   <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+                    <MaterialCommunityIcons name="logout" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
                     <Text style={styles.logoutButtonText}>Logout</Text>
                   </TouchableOpacity>
                 </View>
-              </>
+              </View>
             )}
-          </>
-        ) : (
-          <Text style={styles.text}>No user is logged in.</Text>
+          </View>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -152,101 +292,168 @@ function ProfileScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
+    backgroundColor: COLORS.background,
   },
   header: {
-    position: 'relative',
-    width: '100%',
-    alignItems: 'flex-start',
-    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: SPACING.l,
+    paddingHorizontal: SPACING.m,
+    paddingTop: 60,
+  },
+  headerTitle: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.text.onPrimary,
+    marginBottom: 0,
+  },
+  headerRight: {
+    width: 40,
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   backButton: {
     zIndex: 1,
   },
-  contentContainer: {
+  scrollView: {
     flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: SPACING.xxl,
+  },
+  contentContainer: {
+    padding: SPACING.l,
+  },
+  loadingContainer: {
+    padding: SPACING.xxl,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
   },
-  title: {
-    fontSize: 28,
+  avatarContainer: {
+    alignItems: 'center',
+    marginBottom: SPACING.xl,
+  },
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: COLORS.surfaceLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 4,
+    marginBottom: SPACING.m,
+  },
+  username: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.text.primary,
+  },
+  profileInfo: {
+    marginBottom: SPACING.l,
+  },
+  editForm: {
+    marginBottom: SPACING.l,
+  },
+  card: {
+    ...COMPONENTS.card,
+    marginBottom: SPACING.l,
+  },
+  sectionTitle: {
+    ...TYPOGRAPHY.h3,
+    marginBottom: SPACING.m,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.m,
+  },
+  infoIcon: {
+    marginRight: SPACING.m,
+    width: 24,
+  },
+  infoTextContainer: {
+    flex: 1,
+  },
+  infoLabel: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    marginBottom: 2,
+  },
+  infoValue: {
+    ...TYPOGRAPHY.body1,
+  },
+  inputGroup: {
+    marginBottom: SPACING.m,
+  },
+  inputLabel: {
+    ...TYPOGRAPHY.caption,
     fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#3D8E33',
+    marginBottom: SPACING.xs,
+    color: COLORS.text.secondary,
   },
-  text: {
-    fontSize: 18,
-    marginBottom: 10,
-    color: '#3D8E33',
-    textAlign: 'left', // Align text to the left
-    width: '100%', // Ensure the text takes the full width
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceLight,
+    paddingHorizontal: SPACING.m,
   },
   input: {
-    width: '100%',
-    padding: 10,
-    marginVertical: 10,
-    borderWidth: 1,
-    borderColor: '#3D8E33',
-    borderRadius: 10,
-    color: '#3D8E33',
-    backgroundColor: '#FFFFFF',
+    flex: 1,
+    height: 50,
+    fontSize: 16,
+    color: COLORS.text.primary,
+    marginLeft: SPACING.s,
   },
   buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginTop: 20,
+    marginTop: SPACING.l,
+    gap: SPACING.m,
   },
   editButton: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
-    marginRight: 10,
+    ...COMPONENTS.primaryButton,
+    backgroundColor: COLORS.primary,
   },
   editButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
   saveButton: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
-    marginRight: 10,
+    ...COMPONENTS.primaryButton,
+    backgroundColor: COLORS.success,
   },
   saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
-  discardButton: {
-    backgroundColor: '#FF0000',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
+  cancelButton: {
+    ...COMPONENTS.secondaryButton,
+    backgroundColor: COLORS.error,
   },
-  discardButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
+  cancelButtonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
   logoutButton: {
-    backgroundColor: '#FF0000',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
+    ...COMPONENTS.primaryButton,
+    backgroundColor: COLORS.error,
   },
   logoutButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+  },
+  buttonIcon: {
+    marginRight: SPACING.xs,
   },
 });
 

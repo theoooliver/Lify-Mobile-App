@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, ScrollView, Image, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { auth } from '../firebaseConfig'; // Adjust the path accordingly
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import Icon from 'react-native-vector-icons/FontAwesome'; // Import the FontAwesome icon set
+import { SafeAreaView, View, ScrollView, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { auth } from '../firebaseConfig';
+import { onAuthStateChanged } from 'firebase/auth';
+import { LinearGradient } from 'expo-linear-gradient';
+import Icon from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useFocusEffect } from '@react-navigation/native';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 function MainScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<any>(null);
@@ -22,60 +25,116 @@ function MainScreen({ navigation }: { navigation: any }) {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ActivityIndicator size="large" color="#FFFFFF" />
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.profileButton} onPress={() => navigation.navigate('Profile')}>
-          <Icon name="user-circle-o" size={50} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.contentContainer}>
-        {/* Navigation Sections */}
-        <View style={styles.sectionContainer}>
+      {/* Header with gradient */}
+      <LinearGradient
+        colors={[COLORS.primaryDark, COLORS.primary]}
+        style={styles.header}
+      >
+        <View style={styles.headerContent}>
+          <Text style={styles.greeting}>
+            Hello, {user?.displayName || 'Fitness Enthusiast'}!
+          </Text>
           <TouchableOpacity 
-            style={styles.section} 
-            onPress={() => navigation.navigate('WorkoutMain')}
+            style={styles.profileButton} 
+            onPress={() => navigation.navigate('Profile')}
           >
-            <Image
-              source={require('../assets/images/workout.png')}
-              resizeMode="contain"
-              style={styles.image}
-            />
-            <Text style={styles.sectionText}>Workout</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.section} 
-            onPress={() => navigation.navigate('DietMain')}
-          >
-            <Image
-              source={require('../assets/images/diet.png')}
-              resizeMode="contain"
-              style={styles.image}
-            />
-            <Text style={styles.sectionText}>Diet</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.section} 
-            onPress={() => navigation.navigate('RunningMain')}
-          >
-            <Image
-              source={require('../assets/images/running.png')}
-              resizeMode="contain"
-              style={styles.image}
-            />
-            <View style={styles.line1}></View>
-            <View style={styles.line2}></View>
-            <View style={styles.line3}></View>
-            <Text style={styles.sectionText}>Running</Text>
+            <Icon name="user-circle" size={40} color={COLORS.text.onPrimary} />
           </TouchableOpacity>
         </View>
-      </View>
+      </LinearGradient>
+
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.sectionTitle}>FITNESS MODULES</Text>
+        
+        {/* Workout Section */}
+        <TouchableOpacity 
+          style={styles.moduleCard} 
+          onPress={() => navigation.navigate('WorkoutMain')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.iconContainer}>
+            <MaterialCommunityIcons 
+              name="dumbbell" 
+              size={54} 
+              color={COLORS.primary} 
+            />
+          </View>
+          <View style={styles.moduleContent}>
+            <Text style={styles.moduleTitle}>Workout</Text>
+            <Text style={styles.moduleDescription}>
+              Create and manage your fitness routines
+            </Text>
+            <Icon name="chevron-right" size={16} color={COLORS.text.secondary} />
+          </View>
+        </TouchableOpacity>
+        
+        {/* Diet Section */}
+        <TouchableOpacity 
+          style={styles.moduleCard} 
+          onPress={() => navigation.navigate('DietMain')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.iconContainer}>
+            <MaterialCommunityIcons 
+              name="food-apple-outline" 
+              size={54} 
+              color={COLORS.primary} 
+            />
+          </View>
+          <View style={styles.moduleContent}>
+            <Text style={styles.moduleTitle}>Diet</Text>
+            <Text style={styles.moduleDescription}>
+              Track your nutrition and meal plans
+            </Text>
+            <Icon name="chevron-right" size={16} color={COLORS.text.secondary} />
+          </View>
+        </TouchableOpacity>
+        
+        {/* Running Section */}
+        <TouchableOpacity 
+          style={styles.moduleCard} 
+          onPress={() => navigation.navigate('RunningMain')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.iconContainer}>
+            <MaterialCommunityIcons 
+              name="run-fast" 
+              size={54} 
+              color={COLORS.primary} 
+            />
+          </View>
+          <View style={styles.moduleContent}>
+            <Text style={styles.moduleTitle}>Running</Text>
+            <Text style={styles.moduleDescription}>
+              Track your runs and cardio activities
+            </Text>
+            <Icon name="chevron-right" size={16} color={COLORS.text.secondary} />
+          </View>
+        </TouchableOpacity>
+        
+        {/* Quick tips section */}
+        <View style={styles.tipsContainer}>
+          <Text style={styles.tipsTitle}>FITNESS TIPS</Text>
+          <View style={styles.tipCard}>
+            <MaterialCommunityIcons name="lightbulb-outline" size={24} color={COLORS.primary} />
+            <Text style={styles.tipText}>
+              Stay hydrated! Aim to drink at least 8 glasses of water daily.
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -83,72 +142,109 @@ function MainScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#3D8E33",
+    backgroundColor: COLORS.background,
   },
-  header: {
-    position: 'relative',
-    width: '100%',
-    alignItems: 'flex-end',
-    padding: 10,
-  },
-  profileButton: {
-    zIndex: 1,
-  },
-  contentContainer: {
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
-  sectionContainer: {
-    width: '90%',
-    alignItems: 'center',
+  header: {
+    paddingTop: 20,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
-  section: {
-    backgroundColor: "#3D8E33",
-    borderColor: "#FFFFFF",
-    borderRadius: 15,
-    borderWidth: 5,
+  headerContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: SPACING.l,
+  },
+  greeting: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.text.onPrimary,
+    marginBottom: 0,
+  },
+  profileButton: {
+    padding: SPACING.xs,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: SPACING.l,
+  },
+  sectionTitle: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    fontWeight: 'bold',
+    letterSpacing: 1.2,
+    marginBottom: SPACING.m,
+  },
+  moduleCard: {
+    ...COMPONENTS.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingVertical: SPACING.m,
+    marginBottom: SPACING.l,
+    backgroundColor: COLORS.surfaceLight,
+  },
+  iconContainer: {
+    width: 80,
+    height: 80,
     justifyContent: 'center',
-    marginBottom: 20,
-    padding: 10,
-    width: '100%',
-    height: 200
+    alignItems: 'center',
+    marginRight: SPACING.m,
+    borderRadius: 40,
+    backgroundColor: COLORS.background,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  image: {
-    height: 150,
-    width: '100%',
+  moduleContent: {
+    flex: 1,
   },
-  sectionText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginTop: 10,
+  moduleTitle: {
+    ...TYPOGRAPHY.h3,
+    marginBottom: SPACING.xs,
   },
-  line1: {
-    position: "absolute",
-    bottom: 100,
-    left: 65,
-    width: 45,
-    height: 2,
-    backgroundColor: "#FFFFFF",
+  moduleDescription: {
+    ...TYPOGRAPHY.body2,
+    marginBottom: SPACING.s,
   },
-  line2: {
-    position: "absolute",
-    bottom: 85,
-    left: 85,
-    width: 55,
-    height: 2,
-    backgroundColor: "#FFFFFF",
+  tipsContainer: {
+    marginTop: SPACING.m,
+    marginBottom: SPACING.xl,
   },
-  line3: {
-    position: "absolute",
-    bottom: 70,
-    left: 105,
-    width: 65,
-    height: 2,
-    backgroundColor: "#FFFFFF",
+  tipsTitle: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    fontWeight: 'bold',
+    letterSpacing: 1.2,
+    marginBottom: SPACING.m,
+  },
+  tipCard: {
+    ...COMPONENTS.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF9C4', // Light yellow for tips
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.warning,
+  },
+  tipText: {
+    ...TYPOGRAPHY.body2,
+    flex: 1,
+    marginLeft: SPACING.m,
   },
 });
 

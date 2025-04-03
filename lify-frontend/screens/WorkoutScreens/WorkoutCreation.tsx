@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StyleSheet } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StyleSheet, ActivityIndicator } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { getExercises, createWorkout } from '../../apiService';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../../styles/StyleSystem';
 
 interface Exercise {
   id: string;
@@ -89,68 +91,111 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Icon name="arrow-left" size={30} color="#3D8E33" />
+        <Icon name="arrow-left" size={24} color={COLORS.primary} />
       </TouchableOpacity>
-      <View style={styles.container}>
+      
+      <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={styles.title}>Create New Routine</Text>
-        <TextInput
-          style={styles.input}
-          value={newRoutineName}
-          onChangeText={setNewRoutineName}
-          placeholder="Routine Name"
-          placeholderTextColor="#999"
-        />
+        
+        <View style={styles.inputContainer}>
+          <MaterialCommunityIcons name="dumbbell" size={20} color={COLORS.text.secondary} style={styles.inputIcon} />
+          <TextInput
+            style={styles.input}
+            value={newRoutineName}
+            onChangeText={setNewRoutineName}
+            placeholder="Routine Name"
+            placeholderTextColor={COLORS.text.tertiary}
+          />
+        </View>
+        
         <TouchableOpacity
-          style={styles.dropdownButton}
+          style={styles.selectExercisesButton}
           onPress={() => setExerciseDropdownVisible(!exerciseDropdownVisible)}
         >
-          <Text style={styles.dropdownButtonText}>Select Exercises</Text>
+          <MaterialCommunityIcons name="playlist-plus" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+          <Text style={styles.buttonText}>Select Exercises</Text>
         </TouchableOpacity>
+        
         {exerciseDropdownVisible && (
-          <ScrollView style={styles.exerciseList}>
-            {exercises.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.exerciseItem,
-                  selectedExercises.some((e) => e.id === item.id) && styles.selectedExerciseItem,
-                ]}
-                onPress={() => handleSelectExercise(item)}
-              >
-                <Text style={styles.exerciseItemText}>{item.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <View style={styles.exerciseListContainer}>
+            <Text style={styles.sectionTitle}>Available Exercises</Text>
+            {exercises.length === 0 ? (
+              <ActivityIndicator size="small" color={COLORS.primary} />
+            ) : (
+              <ScrollView style={styles.exerciseList} nestedScrollEnabled={true}>
+                {exercises.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.exerciseItem,
+                      selectedExercises.some((e) => e.id === item.id) && styles.selectedExerciseItem,
+                    ]}
+                    onPress={() => handleSelectExercise(item)}
+                  >
+                    <Text 
+                      style={[
+                        styles.exerciseItemText,
+                        selectedExercises.some((e) => e.id === item.id) && styles.selectedExerciseItemText
+                      ]}
+                    >
+                      {item.name}
+                    </Text>
+                    {selectedExercises.some((e) => e.id === item.id) && (
+                      <MaterialCommunityIcons name="check" size={18} color={COLORS.text.onPrimary} />
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
         )}
-        <ScrollView style={styles.selectedExercisesList}>
-          {selectedExercises.map((exercise) => (
-            <View key={exercise.id} style={styles.selectedExerciseContainer}>
-              <Text style={styles.selectedExerciseName}>{exercise.name}</Text>
-              <TextInput
-                style={styles.input}
-                value={exercise.sets}
-                onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'sets', value)}
-                placeholder="Number of Sets"
-                placeholderTextColor="#999"
-                keyboardType="numeric"
-              />
-              <TextInput
-                style={styles.input}
-                value={exercise.reps}
-                onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'reps', value)}
-                placeholder="Number of Reps"
-                placeholderTextColor="#999"
-                keyboardType="numeric"
-              />
-            </View>
-          ))}
-        </ScrollView>
-        <View style={styles.buttonContainer}>
-          <TouchableOpacity style={styles.createButton} onPress={handleCreateRoutine}>
-            <Text style={styles.createButtonText}>Create</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+        
+        {selectedExercises.length > 0 && (
+          <View style={styles.selectedExercisesContainer}>
+            <Text style={styles.sectionTitle}>Selected Exercises</Text>
+            {selectedExercises.map((exercise) => (
+              <View key={exercise.id} style={styles.selectedExerciseCard}>
+                <Text style={styles.selectedExerciseName}>{exercise.name}</Text>
+                
+                <View style={styles.exerciseInputRow}>
+                  <View style={styles.exerciseInputGroup}>
+                    <Text style={styles.inputLabel}>Sets</Text>
+                    <TextInput
+                      style={styles.exerciseInput}
+                      value={exercise.sets}
+                      onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'sets', value)}
+                      placeholder="Sets"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  
+                  <View style={styles.exerciseInputGroup}>
+                    <Text style={styles.inputLabel}>Reps</Text>
+                    <TextInput
+                      style={styles.exerciseInput}
+                      value={exercise.reps}
+                      onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'reps', value)}
+                      placeholder="Reps"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+        
+        <TouchableOpacity 
+          style={styles.createButton} 
+          onPress={handleCreateRoutine}
+          disabled={!newRoutineName.trim() || selectedExercises.length === 0}
+        >
+          <MaterialCommunityIcons name="content-save" size={20} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
+          <Text style={styles.buttonText}>Create Routine</Text>
+        </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   );
 };
@@ -158,77 +203,135 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.background,
   },
   backButton: {
-    margin: 10,
-    alignSelf: 'flex-start',
+    position: 'absolute',
+    top: 60,
+    left: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 3,
   },
-  container: {
-    flex: 1,
-    padding: 20,
+  scrollContent: {
+    paddingTop: 100,
+    paddingHorizontal: SPACING.l,
+    paddingBottom: SPACING.xxl,
+  },
+  title: {
+    ...TYPOGRAPHY.h1,
+    color: COLORS.primary,
+    marginBottom: SPACING.l,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    marginBottom: SPACING.m,
+    backgroundColor: COLORS.surfaceLight,
+    paddingHorizontal: SPACING.m,
+  },
+  inputIcon: {
+    marginRight: SPACING.m,
   },
   input: {
+    flex: 1,
+    height: 56,
+    fontSize: 16,
+    color: COLORS.text.primary,
+  },
+  selectExercisesButton: {
+    ...COMPONENTS.primaryButton,
+    marginTop: SPACING.s,
+    marginBottom: SPACING.l,
+  },
+  buttonIcon: {
+    marginRight: SPACING.xs,
+  },
+  buttonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+  },
+  exerciseListContainer: {
+    marginBottom: SPACING.l,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 5,
-    padding: 10,
-    marginVertical: 10,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: SPACING.m,
+    backgroundColor: COLORS.surfaceLight,
   },
-  dropdownButton: {
-    backgroundColor: '#3D8E33',
-    padding: 10,
-    borderRadius: 5,
-    marginVertical: 10,
-  },
-  dropdownButtonText: {
-    color: '#fff',
-    textAlign: 'center',
+  sectionTitle: {
+    ...TYPOGRAPHY.h3,
+    marginBottom: SPACING.m,
   },
   exerciseList: {
     maxHeight: 200,
-    marginVertical: 10,
   },
   exerciseItem: {
-    padding: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: SPACING.m,
+    paddingHorizontal: SPACING.s,
     borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
+    borderBottomColor: COLORS.border,
   },
   selectedExerciseItem: {
-    backgroundColor: '#d3f9d8',
+    backgroundColor: COLORS.primary,
+    borderRadius: 8,
   },
   exerciseItemText: {
-    fontSize: 16,
+    ...TYPOGRAPHY.body1,
   },
-  selectedExercisesList: {
-    marginVertical: 10,
+  selectedExerciseItemText: {
+    color: COLORS.text.onPrimary,
   },
-  selectedExerciseContainer: {
-    marginBottom: 15,
+  selectedExercisesContainer: {
+    marginBottom: SPACING.l,
+  },
+  selectedExerciseCard: {
+    ...COMPONENTS.card,
+    marginBottom: SPACING.m,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.primary,
   },
   selectedExerciseName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 5,
+    ...TYPOGRAPHY.h3,
+    color: COLORS.primary,
+    marginBottom: SPACING.m,
   },
-  buttonContainer: {
-    marginTop: 20,
+  exerciseInputRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  exerciseInputGroup: {
+    flex: 1,
+    marginHorizontal: SPACING.xs,
+  },
+  inputLabel: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: 'bold',
+    marginBottom: SPACING.xs,
+  },
+  exerciseInput: {
+    ...COMPONENTS.input,
+    height: 45,
   },
   createButton: {
-    backgroundColor: '#3D8E33',
-    padding: 15,
-    borderRadius: 5,
-  },
-  createButtonText: {
-    color: '#fff',
-    textAlign: 'center',
-    fontSize: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginVertical: 20,
+    ...COMPONENTS.primaryButton,
+    backgroundColor: COLORS.success,
+    marginTop: SPACING.l,
   },
 });
 

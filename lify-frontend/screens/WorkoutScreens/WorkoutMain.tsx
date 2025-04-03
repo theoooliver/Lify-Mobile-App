@@ -3,11 +3,11 @@ import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, Touc
 import Icon from 'react-native-vector-icons/FontAwesome';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import Entypo from 'react-native-vector-icons/Entypo';
-import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout, getWorkout } from '../../apiService';
+import { getWorkouts, deleteWorkout, createWorkoutSession, duplicateWorkout } from '../../apiService';
 import { auth } from '../../firebaseConfig';
 import WorkoutCard from '../../components/WorkoutCard';
 import { useFocusEffect } from '@react-navigation/native';
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../../styles/StyleSystem';
 
 interface Workout {
   id: string;
@@ -199,78 +199,90 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3D8E33" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Main')}>
-        <Icon name="arrow-left" size={30} color="#3D8E33" />
-      </TouchableOpacity>
-      <View style={[styles.container, { paddingBottom: 0 }]}>
+      <View style={styles.headerContainer}>
+        <View style={styles.headerContent}>
+          <TouchableOpacity 
+            style={styles.backButton} 
+            onPress={() => navigation.navigate('Main')}
+          >
+            <Icon name="arrow-left" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>My Workouts</Text>
+          <View style={styles.headerPlaceholder} />
+        </View>
+      </View>
+      
+      <View style={styles.container}>
         <View style={styles.buttonRow}>
           <TouchableOpacity
             style={styles.createButton}
-            onPress={() => navigation.navigate('WorkoutCreation')} // Navigate to the new screen
+            onPress={() => navigation.navigate('WorkoutCreation')}
           >
-            <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#FFFFFF" style={styles.icon} />
-            <Text style={styles.createButtonText}>New Routine</Text>
+            <MaterialCommunityIcons name="clipboard-text-outline" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
+            <Text style={styles.buttonText}>New Routine</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.exploreButton} onPress={toggleSearch}>
-            <FontAwesome name="search" size={20} color="#FFFFFF" style={styles.icon} />
-            <Text style={styles.exploreButtonText}>Explore</Text>
+            <FontAwesome name="search" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
+            <Text style={styles.buttonText}>Explore</Text>
           </TouchableOpacity>
-          <Entypo name="dots-three-horizontal" size={20} color="#FFFFFF" style={styles.icon} />
         </View>
+        
         {isSearchVisible && (
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search workouts..."
-            placeholderTextColor="#999"
-            value={searchQuery}
-            onChangeText={handleSearch}
-          />
+          <View style={styles.searchContainer}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search workouts..."
+              placeholderTextColor={COLORS.text.secondary}
+              value={searchQuery}
+              onChangeText={handleSearch}
+            />
+          </View>
         )}
-        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+        
+        <View style={styles.workoutListContainer}>
           {filteredWorkouts.length > 0 ? (
             <FlatList
               data={filteredWorkouts}
-              keyExtractor={(item) => item.id} // Ensure unique keys for each workout
+              keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <WorkoutCard
                   name={item.name}
-                  preview={exercisePreviews[item.id] || 'Loading...'} // Ensure preview is a string
-                  onPress={() => handleWorkoutPress(item.id, item.exercises)} // Pass ordered exercises
-                  onDelete={() => handleDeleteWorkout(item.id)} // Directly call the deletion logic
-                  onStartRoutine={() => handleStartRoutine(item.id)} // Pass the handleStartRoutine function
-                  onDuplicate={() => handleDuplicateWorkout(item.id)} // Directly call the duplication logic
+                  preview={exercisePreviews[item.id] || 'Loading...'}
+                  onPress={() => handleWorkoutPress(item.id, item.exercises)}
+                  onDelete={() => handleDeleteWorkout(item.id)}
+                  onStartRoutine={() => handleStartRoutine(item.id)}
+                  onDuplicate={() => handleDuplicateWorkout(item.id)}
                 />
               )}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ 
-                paddingBottom: 30,  // Increase padding bottom
+                paddingBottom: 50,
                 flexGrow: 1,
               }}
-              style={{
-                flex: 1,
-                marginBottom: -50, // More negative margin to remove white space
-                backgroundColor: '#fff',
-              }}
-              showsVerticalScrollIndicator={false} // Change to false to hide the scroll bar
-              scrollEnabled={true} // Explicitly enable scrolling
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={true}
             />
           ) : (
-            <Text style={styles.noWorkoutsText}>No workouts found.</Text>
+            <View style={styles.emptyStateContainer}>
+              <MaterialCommunityIcons name="dumbbell" size={60} color={COLORS.text.secondary} />
+              <Text style={styles.noWorkoutsText}>No workouts found</Text>
+              <Text style={styles.noWorkoutsSubtext}>Create your first workout routine</Text>
+            </View>
           )}
         </View>
       </View>
-      {optionsModalVisible && ( // Conditionally render the modal
+      
+      {optionsModalVisible && (
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Options</Text>
-            {/* Add modal content here */}
             <TouchableOpacity onPress={closeOptionsModal}>
               <Text style={styles.modalButtonText}>Close</Text>
             </TouchableOpacity>
@@ -282,93 +294,146 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 };
 
 const styles = StyleSheet.create({
-  fullScreen: {
-    ...StyleSheet.absoluteFillObject, // Covers the entire screen, ignoring safe area insets
-    backgroundColor: "#FFFFFF",
-  },
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.background,
+  },
+  headerContainer: {
+    backgroundColor: COLORS.primary,
+    paddingTop: 60,
+    paddingBottom: SPACING.m,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.l,
+  },
+  headerTitle: {
+    ...TYPOGRAPHY.h1,
+    color: COLORS.text.onPrimary,
+    textAlign: 'center',
+    fontWeight: 'bold',
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   backButton: {
-    position: 'absolute',
-    top: 80, 
-    left: 20, 
-    zIndex: 1,
+    padding: SPACING.s,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerPlaceholder: {
+    width: 40, // Same width as the back button for balance
   },
   container: {
     flex: 1,
-    padding: 20,
-    paddingTop: 80, 
-    paddingBottom: 0,
-    backgroundColor: '#fff',
+    padding: SPACING.l,
+    backgroundColor: COLORS.background,
+    marginTop: SPACING.m,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: COLORS.background,
   },
   buttonRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: SPACING.l,
   },
   createButton: {
-    backgroundColor: '#3D8E33',
-    padding: 15,
+    backgroundColor: COLORS.primary,
+    padding: SPACING.m,
     borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
     flex: 1,
-    marginRight: 10,
-    flexDirection: 'row',
-  },
-  createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginLeft: 5,
+    marginRight: SPACING.m,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
   },
   exploreButton: {
-    backgroundColor: '#3D8E33',
-    padding: 15,
+    backgroundColor: COLORS.primary,
+    padding: SPACING.m,
     borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
     flex: 1,
-    flexDirection: 'row',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
   },
-  exploreButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
+  buttonText: {
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+    marginLeft: SPACING.xs,
     fontWeight: 'bold',
-    marginLeft: 5,
   },
   icon: {
-    marginRight: 5,
+    marginRight: SPACING.xs,
   },
-  workoutCardContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  searchContainer: {
+    marginBottom: SPACING.l,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 10,
+    padding: SPACING.xs,
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 1,
   },
-  deleteButton: {
-    padding: 10,
-  },
-  itemContainer: {
-    padding: 15,
-    marginBottom: 10,
+  searchInput: {
+    width: '100%',
+    padding: SPACING.m,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.border,
     borderRadius: 8,
+    backgroundColor: COLORS.background,
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.primary,
   },
-  itemTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 5,
+  workoutListContainer: {
+    flex: 1,
+    marginTop: SPACING.s,
+  },
+  emptyStateContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.xl,
   },
   noWorkoutsText: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.secondary,
+    marginTop: SPACING.l,
+    marginBottom: SPACING.s,
     textAlign: 'center',
-    fontSize: 16,
-    marginTop: 20,
+  },
+  noWorkoutsSubtext: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.secondary,
+    textAlign: 'center',
   },
   modalContainer: {
     flex: 1,
@@ -379,96 +444,25 @@ const styles = StyleSheet.create({
   modalContent: {
     width: '90%',
     maxHeight: '80%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 20,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 12,
+    padding: SPACING.l,
     alignItems: 'center',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 20,
-  },
-  input: {
-    width: '100%',
-    padding: 10,
-    marginVertical: 10,
-    borderWidth: 1,
-    borderColor: '#3D8E33',
-    borderRadius: 10,
-    color: '#3D8E33',
-    backgroundColor: '#FFFFFF',
-  },
-  dropdownButton: {
-    width: '100%',
-    padding: 10,
-    marginVertical: 10,
-    borderWidth: 1,
-    borderColor: '#3D8E33',
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-  },
-  dropdownButtonText: {
-    color: '#3D8E33',
-    fontSize: 16,
-  },
-  exerciseList: {
-    width: '100%',
-    maxHeight: 200,
-  },
-  exerciseItem: {
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  selectedExerciseItem: {
-    backgroundColor: '#3D8E33',
-  },
-  exerciseItemText: {
-    color: '#3D8E33',
-  },
-  modalButtonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginTop: 20,
-  },
-  modalButton: {
-    backgroundColor: '#3D8E33',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    flex: 1,
-    marginRight: 10,
+    ...TYPOGRAPHY.h2,
+    marginBottom: SPACING.l,
   },
   modalButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
-  searchInput: {
-    width: '100%',
-    padding: 10,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#3D8E33',
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    color: '#3D8E33',
-  },
-  flatListWrapper: {
-    flex: 1,
-    marginBottom: -100, // Ignore the bottom safe area insets
-  },
-  flatList: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#fff',
-    marginBottom: 0, // Ensure no margin at bottom
-  },
+  // Keep any other necessary styles from the original component
 });
 
 export default WorkoutMain;
