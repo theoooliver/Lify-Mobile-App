@@ -157,18 +157,8 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     const batch = db.batch();
     const newExercises = []; // Array to store new exercises with IDs
     
-    const newExercises = []; // Array to store new exercises with IDs
-    
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
-      const exerciseData = doc.data();
-      batch.set(newExerciseRef, exerciseData);
-      
-      // Store the new exercise with its ID
-      newExercises.push({
-        id: newExerciseRef.id,
-        ...exerciseData
-      });
       const exerciseData = doc.data();
       batch.set(newExerciseRef, exerciseData);
       
@@ -405,6 +395,8 @@ router.put('/:workoutId/complete', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
+    console.log(`Updating workout ${workoutId} with name ${name} and ${exercises.length} exercises`);
+
     // 1. Update workout name
     await workoutRef.update({ name });
 
@@ -444,10 +436,18 @@ router.put('/:workoutId/complete', async (req, res) => {
     // 6. Commit all changes
     await batch.commit();
 
+    // 7. Fetch updated exercise preview for response
+    const updatedExercisesSnapshot = await workoutRef.collection('exercises').limit(5).get();
+    const exercisePreview = updatedExercisesSnapshot.docs.map(doc => ({
+      id: doc.id,
+      name: doc.data().name,
+    }));
+
     res.status(200).json({ 
       message: 'Workout updated successfully',
-      workoutId,
+      id: workoutId,
       name,
+      exercisePreview,
       updatedExerciseIds,
       newExerciseIds,
       deletedExerciseCount: Object.keys(existingExercises).length

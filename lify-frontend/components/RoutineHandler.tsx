@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { deleteWorkout, createWorkoutSession, duplicateWorkout } from '../apiService';
+import { deleteWorkout, createWorkoutSession, duplicateWorkout, getWorkout, updateWorkout } from '../apiService';
 import { auth } from '../firebaseConfig';
 
 /**
@@ -127,6 +127,89 @@ class RoutineHandler {
         console.error('Error duplicating workout:', error);
       }
       Alert.alert('Error', 'Failed to duplicate the workout. Please check your network connection and try again.');
+    }
+  };
+
+  /**
+   * Edit a workout - navigate to edit screen
+   */
+  handleEditWorkout = (workoutId: string) => {
+    try {
+      console.log('Navigating to WorkoutEdit with ID:', workoutId);
+      
+      // Validate the workoutId
+      if (!workoutId) {
+        console.error('Invalid workoutId in handleEditWorkout:', workoutId);
+        Alert.alert('Error', 'Cannot edit workout: Invalid workout ID');
+        return;
+      }
+      
+      // Make sure navigation exists
+      if (!this.navigation || !this.navigation.navigate) {
+        console.error('Navigation object is undefined or missing navigate method');
+        return;
+      }
+      
+      // Navigate with explicit params
+      this.navigation.navigate('WorkoutEdit', { 
+        workoutId: workoutId,
+        screen: 'WorkoutEdit' 
+      });
+    } catch (error) {
+      console.error('Error navigating to edit screen:', error);
+      Alert.alert('Error', 'Could not open edit screen. Please try again.');
+    }
+  };
+
+  /**
+   * Save edited workout
+   */
+  handleSaveEditedWorkout = async (workoutId: string, updatedWorkout: {
+    name: string;
+    exercises: Array<{
+      id: string;
+      name: string;
+      sets?: number;
+      reps?: number;
+      weight?: number;
+    }>;
+  }) => {
+    try {
+      // Show loading indicator or disable button while saving
+      
+      // Call API to update the workout
+      const result = await updateWorkout(workoutId, updatedWorkout);
+      
+      // Update local state after successful update
+      this.setWorkouts(prevWorkouts => 
+        prevWorkouts.map(workout => 
+          workout.id === workoutId ? { ...workout, ...result } : workout
+        )
+      );
+      
+      // Update exercise previews for the edited workout
+      const exerciseNames = (result.exercisePreview ?? [])
+        .map((exercise: any) => exercise.name)
+        .join(', ');
+      
+      const preview = 
+        exerciseNames.length > 50
+          ? `${exerciseNames.slice(0, 47)}...`
+          : exerciseNames || 'No exercises available';
+          
+      this.setExercisePreviews(prev => ({
+        ...prev,
+        [workoutId]: preview
+      }));
+      
+      // Navigate back to workout list or details
+      this.navigation.goBack();
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating workout:', error);
+      Alert.alert('Error', 'Failed to save workout changes. Please try again.');
+      return false;
     }
   };
 }

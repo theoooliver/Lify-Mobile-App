@@ -192,6 +192,7 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
                   onDelete={() => routineHandler.handleDeleteWorkout(item.id)}
                   onStartRoutine={() => routineHandler.handleStartRoutine(item.id)}
                   onDuplicate={() => routineHandler.handleDuplicateWorkout(item.id)}
+                  onEdit={() => routineHandler.handleEditWorkout(item.id)} // Add the edit handler
                 />
               )}
               keyboardShouldPersistTaps="handled"
