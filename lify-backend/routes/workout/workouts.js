@@ -192,6 +192,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
       });
     });
     
+    
     await batch.commit();
 
     // Sort the exercises by position before creating the preview
@@ -504,6 +505,8 @@ router.put('/:workoutId/complete', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
+    console.log(`Updating workout ${workoutId} with name ${name} and ${exercises.length} exercises`);
+
     // 1. Update workout name
     await workoutRef.update({ name });
 
@@ -543,10 +546,18 @@ router.put('/:workoutId/complete', async (req, res) => {
     // 6. Commit all changes
     await batch.commit();
 
+    // 7. Fetch updated exercise preview for response
+    const updatedExercisesSnapshot = await workoutRef.collection('exercises').limit(5).get();
+    const exercisePreview = updatedExercisesSnapshot.docs.map(doc => ({
+      id: doc.id,
+      name: doc.data().name,
+    }));
+
     res.status(200).json({ 
       message: 'Workout updated successfully',
-      workoutId,
+      id: workoutId,
       name,
+      exercisePreview,
       updatedExerciseIds,
       newExerciseIds,
       deletedExerciseCount: Object.keys(existingExercises).length

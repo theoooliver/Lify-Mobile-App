@@ -9,6 +9,7 @@ import SignUpScreen from './screens/SignUpScreen';
 import MainScreen from './screens/MainScreen';
 import WorkoutMain from './screens/WorkoutScreens/WorkoutMain';
 import WorkoutDetail from './screens/WorkoutScreens/WorkoutDetail';
+import WorkoutEdit from './screens/WorkoutScreens/WorkoutEdit'; // Make sure this import is correct
 import DietMain from './screens/DietScreens/DietMain';
 import RunningMain from './screens/RunningScreens/RunningMain';
 import CalorieCalculator from './screens/DietScreens/DietCalorieCalculator';
@@ -18,6 +19,7 @@ import WorkoutCreation from './screens/WorkoutScreens/WorkoutCreation';
 import RunningMap from './screens/RunningScreens/GoalRunScreen';
 import RunningSessionScreen from './screens/RunningScreens/RunningSessionScreen';
 import RunningHistoryScreen from './screens/RunningScreens/RunningHistoryScreen';
+import GoalRunScreen from './screens/RunningScreens/GoalRunScreen';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from './styles/StyleSystem';
 
@@ -53,9 +55,10 @@ export default function App() {
           <Stack.Screen name="Main" component={MainScreen} />
           <Stack.Screen name="WorkoutMain" component={WorkoutMain} />
           <Stack.Screen name="WorkoutDetail" component={WorkoutDetail} />
+          <Stack.Screen name="WorkoutEdit" component={WorkoutEdit} />
           <Stack.Screen name="DietMain" component={DietMain} />
           <Stack.Screen name="RunningMain" component={RunningMain} />
-          <Stack.Screen name="RunningMap" component={RunningMap} />
+          <Stack.Screen name="GoalRunScreen" component={GoalRunScreen} />
           <Stack.Screen name="RunningSessionScreen" component={RunningSessionScreen} />
           <Stack.Screen name="RunningHistoryScreen" component={RunningHistoryScreen} />
           <Stack.Screen name="CalorieCalculator" component={CalorieCalculator} />

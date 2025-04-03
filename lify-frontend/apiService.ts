@@ -373,4 +373,33 @@ export const getLastCompletedSession = async (workoutId: string) => {
   }
 };
 
+// Update a workout
+export const updateWorkout = async (workoutId: string, workoutData: any) => {
+  try {
+    const token = await getAuthToken();
+    const baseUrl = 'https://lify-app-production.up.railway.app';
+    const url = `${baseUrl}/api/workouts/${workoutId}/complete`; // Using the complete endpoint from backend
+    
+    const response = await axios.put(
+      url,
+      workoutData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Failed to update workout: ${response.statusText}`);
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error('Error updating workout:', error);
+    throw error;
+  }
+};
+
 export { axios };
