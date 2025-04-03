@@ -52,6 +52,11 @@ function SignUpScreen({ navigation }: { navigation: any }) {
       return;
     }
     
+    if (!username.trim() || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      Alert.alert('Error', 'Please enter a valid username (3-20 characters, only letters, numbers, and underscores)');
+      return;
+    }
+
     if (!email.trim()) {
       Alert.alert('Error', 'Please enter your email');
       return;

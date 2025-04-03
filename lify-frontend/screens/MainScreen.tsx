@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { SafeAreaView, View, ScrollView, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, doc, getDoc } from 'firebase/firestore';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -10,18 +11,60 @@ import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from '../styles/StyleSystem';
 
 function MainScreen({ navigation }: { navigation: any }) {
   const [user, setUser] = useState<any>(null);
+  const [username, setUsername] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const firestore = getFirestore();
 
   useEffect(() => {
     // Listen for authentication state changes
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+      
+      if (currentUser) {
+        // Fetch username from Firestore
+        try {
+          const userDocRef = doc(firestore, 'users', currentUser.uid);
+          const userDoc = await getDoc(userDocRef);
+          
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            // Use username display or fallback to username, both from Firestore
+            setUsername(userData.usernameDisplay || userData.username || '');
+          }
+        } catch (error) {
+          console.error('Error fetching username:', error);
+        }
+      }
+      
       setLoading(false);
     });
 
     // Clean up the listener on unmount
     return unsubscribe;
   }, []);
+
+  // Refresh user data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      const fetchUserData = async () => {
+        if (user) {
+          try {
+            const userDocRef = doc(firestore, 'users', user.uid);
+            const userDoc = await getDoc(userDocRef);
+            
+            if (userDoc.exists()) {
+              const userData = userDoc.data();
+              setUsername(userData.usernameDisplay || userData.username || '');
+            }
+          } catch (error) {
+            console.error('Error refreshing user data:', error);
+          }
+        }
+      };
+
+      fetchUserData();
+    }, [user])
+  );
 
   if (loading) {
     return (
@@ -40,7 +83,7 @@ function MainScreen({ navigation }: { navigation: any }) {
       >
         <View style={styles.headerContent}>
           <Text style={styles.greeting}>
-            Hello, {user?.displayName || 'Fitness Enthusiast'}!
+            Hello, {username ? username : (user?.displayName || 'Fitness Enthusiast')}!
           </Text>
           <TouchableOpacity 
             style={styles.profileButton} 

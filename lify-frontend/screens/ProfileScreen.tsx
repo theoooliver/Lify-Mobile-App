@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ScrollView, ActivityIndicator } from 'react-native';
 import { auth } from '../firebaseConfig';
-import { getFirestore, doc, getDoc } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import { signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -13,6 +13,7 @@ const firestore = getFirestore();
 function ProfileScreen({ navigation }: { navigation: any }) {
   const user = auth.currentUser;
   const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -49,6 +50,7 @@ function ProfileScreen({ navigation }: { navigation: any }) {
             const dob = userData?.dateOfBirth || '';
             setDateOfBirth(formatDate(dob));
             
+            setUsername(userData?.usernameDisplay || userData?.username || '');
             setHeight(userData?.height ? userData.height.toString() : '');
             setWeight(userData?.weight ? userData.weight.toString() : '');
             setActivityLevel(userData?.activityLevel || null);
@@ -102,6 +104,11 @@ function ProfileScreen({ navigation }: { navigation: any }) {
       return;
     }
 
+    if (username && !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      Alert.alert('Error', 'Username must be 3-20 characters and can only contain letters, numbers, and underscores');
+      return;
+    }
+
     try {
       setLoading(true);
       if (user) {
@@ -124,6 +131,35 @@ function ProfileScreen({ navigation }: { navigation: any }) {
             return;
           }
         }
+
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const updateData: any = {};
+        
+        if (displayName !== user.displayName) {
+          updateData.displayName = displayName;
+        }
+        
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+          const userData = userDoc.data();
+          if (username && username !== userData.usernameDisplay) {
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('username', '==', username.toLowerCase()));
+            const usernameSnapshot = await getDocs(q);
+            
+            if (!usernameSnapshot.empty && usernameSnapshot.docs[0].id !== user.uid) {
+              Alert.alert('Error', 'This username is already taken');
+              setLoading(false);
+              return;
+            }
+            
+            updateData.username = username.toLowerCase();
+            updateData.usernameDisplay = username;
+          }
+        }
+        
+        if (Object.keys(updateData).length > 0) {
+          await updateDoc(userDocRef, updateData);}
 
         Alert.alert('Success', 'Profile updated successfully');
         setIsEditing(false);
@@ -197,7 +233,12 @@ function ProfileScreen({ navigation }: { navigation: any }) {
               <View style={styles.avatar}>
                 <MaterialCommunityIcons name="account" size={60} color={COLORS.primary} />
               </View>
-              {user && <Text style={styles.username}>{user.displayName || 'User'}</Text>}
+              {user && (
+                <>
+                  <Text style={styles.username}>{user.displayName || 'User'}</Text>
+                  {username && <Text style={styles.usernameTag}>@{username}</Text>}
+                </>
+              )}
             </View>
 
             {isEditing ? (
@@ -216,6 +257,23 @@ function ProfileScreen({ navigation }: { navigation: any }) {
                       placeholderTextColor={COLORS.text.tertiary}
                     />
                   </View>
+                </View>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Username</Text>
+                  <View style={styles.inputContainer}>
+                    <MaterialCommunityIcons name="at" size={20} color={COLORS.text.secondary} />
+                    <TextInput
+                      style={styles.input}
+                      value={username}
+                      onChangeText={setUsername}
+                      placeholder="Username"
+                      placeholderTextColor={COLORS.text.tertiary}
+                      autoCapitalize="none"
+                      maxLength={20}
+                    />
+                  </View>
+                  <Text style={styles.inputHelper}>Username must be 3-20 characters and can only contain letters, numbers, and underscores.</Text>
                 </View>
                 
                 <View style={styles.inputGroup}>
@@ -279,6 +337,14 @@ function ProfileScreen({ navigation }: { navigation: any }) {
               <View style={styles.profileInfo}>
                 <View style={styles.card}>
                   <Text style={styles.sectionTitle}>Account Information</Text>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="at" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Username</Text>
+                      <Text style={styles.infoValue}>{username || 'Not set'}</Text>
+                    </View>
+                  </View>
                   
                   <View style={styles.infoRow}>
                     <MaterialCommunityIcons name="email" size={20} color={COLORS.primary} style={styles.infoIcon} />
@@ -452,6 +518,11 @@ const styles = StyleSheet.create({
   username: {
     ...TYPOGRAPHY.h2,
     color: COLORS.text.primary,
+    marginBottom: 2,
+  },
+  usernameTag: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.secondary,
   },
   profileInfo: {
     marginBottom: SPACING.l,
@@ -510,6 +581,12 @@ const styles = StyleSheet.create({
     height: 50,
     fontSize: 16,
     color: COLORS.text.primary,
+    marginLeft: SPACING.s,
+  },
+  inputHelper: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.tertiary,
+    marginTop: SPACING.xs,
     marginLeft: SPACING.s,
   },
   buttonContainer: {
