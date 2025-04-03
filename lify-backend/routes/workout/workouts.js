@@ -173,7 +173,9 @@ router.post('/:workoutId/duplicate', async (req, res) => {
 
     console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
     res.status(201).json({ 
-      newWorkoutId: newWorkoutRef.id,
+      id: newWorkoutRef.id,
+      name: newWorkoutName,
+      createdAt: newWorkoutData.createdAt,
       exercises: newExercises // Include the exercises with their new IDs
     });
   } catch (error) {
