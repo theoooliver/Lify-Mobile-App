@@ -180,19 +180,24 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     
     await batch.commit();
 
-    // Create exercise preview just like in the GET endpoint
-    const exercisePreview = newExercises.slice(0, 5).map(exercise => ({
-      id: exercise.id,
-      name: exercise.name,
-    }));
+    // Create exercise preview with specific name check
+    const exercisePreview = newExercises
+      .filter(exercise => exercise && exercise.name) // Filter out any without name
+      .slice(0, 5)
+      .map(exercise => ({
+        id: exercise.id,
+        name: exercise.name
+      }));
+
+    console.log('Preview exercise names:', exercisePreview.map(e => e.name).join(', '));
 
     console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
     res.status(201).json({ 
       id: newWorkoutRef.id,
       name: newWorkoutName,
       createdAt: newWorkoutData.createdAt,
-      exercises: newExercises, // Full exercises data
-      exercisePreview // Add this for cards display
+      exercises: newExercises,
+      exercisePreview: exercisePreview  // Proper formatting with colon
     });
   } catch (error) {
     console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
