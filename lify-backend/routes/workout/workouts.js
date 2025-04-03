@@ -153,51 +153,37 @@ router.post('/:workoutId/duplicate', async (req, res) => {
     await newWorkoutRef.set(newWorkoutData);
 
     // Duplicate the exercises subcollection
-    const originalExercisesSnapshot = await workoutDoc.ref
-      .collection('exercises')
-      .orderBy('createdAt', 'asc') // Add this line
-      .get();
+    const originalExercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
     const batch = db.batch();
     const newExercises = []; // Array to store new exercises with IDs
     
     originalExercisesSnapshot.forEach((doc) => {
       const newExerciseRef = newWorkoutRef.collection('exercises').doc();
       const exerciseData = doc.data();
+      batch.set(newExerciseRef, exerciseData);
       
-      const updatedExerciseData = {
-        ...exerciseData,
-        position: exerciseData.position || 0, // Preserve position if exists
-        createdAt: new Date().toISOString()
-      };
-      
-      batch.set(newExerciseRef, updatedExerciseData);
-      
+      // Store the new exercise with its ID
       newExercises.push({
         id: newExerciseRef.id,
-        ...updatedExerciseData
+        ...exerciseData
       });
     });
     
     await batch.commit();
 
-    // Create exercise preview with specific name check
-    const exercisePreview = newExercises
-      .filter(exercise => exercise && exercise.name) // Filter out any without name
-      .slice(0, 5)
-      .map(exercise => ({
-        id: exercise.id,
-        name: exercise.name
-      }));
-
-    console.log('Preview exercise names:', exercisePreview.map(e => e.name).join(', '));
+    // Create exercise preview just like in the GET endpoint
+    const exercisePreview = newExercises.slice(0, 5).map(exercise => ({
+      id: exercise.id,
+      name: exercise.name,
+    }));
 
     console.log('Workout duplicated successfully with ID:', newWorkoutRef.id);
     res.status(201).json({ 
       id: newWorkoutRef.id,
       name: newWorkoutName,
       createdAt: newWorkoutData.createdAt,
-      exercises: newExercises,
-      exercisePreview: exercisePreview  // Proper formatting with colon
+      exercises: newExercises, // Full exercises data
+      exercisePreview // Add this for cards display
     });
   } catch (error) {
     console.error('Error duplicating workout:', error.message, error.stack); // Log detailed error
@@ -205,7 +191,7 @@ router.post('/:workoutId/duplicate', async (req, res) => {
   }
 });
 
-// Fix the GET / endpoint to fetch exercises without requiring createdAt
+// Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
   try {
     const snapshot = await db
@@ -219,19 +205,19 @@ router.get('/', async (req, res) => {
       snapshot.docs.map(async (doc) => {
         const workoutData = { id: doc.id, ...doc.data() };
 
-        // CHANGED: Remove orderBy to get ALL exercises regardless of fields
+        // Fetch a preview of exercises (e.g., limit to 3 exercises)
         const exercisesSnapshot = await db
           .collection('users')
           .doc(req.userId)
           .collection('workouts')
           .doc(doc.id)
           .collection('exercises')
-          .limit(5)
+          .limit(5) // Adjust the limit as needed
           .get();
 
         const exercisePreview = exercisesSnapshot.docs.map((exerciseDoc) => ({
           id: exerciseDoc.id,
-          name: exerciseDoc.data().name || 'Unnamed Exercise',
+          name: exerciseDoc.data().name,
         }));
 
         // Add the exercise preview to the workout data
@@ -270,7 +256,6 @@ router.get('/:workoutId', async (req, res) => {
       .collection('workouts')
       .doc(workoutId)
       .collection('exercises')
-      .orderBy('position', 'asc') // For workout details (GET /:workoutId) - uses position
       .get();
 
     const exercises = exercisesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -286,50 +271,26 @@ router.get('/:workoutId', async (req, res) => {
   }
 });
 
-// Add an exercise to a workout with position
+
+// Add an exercise to a workout
 router.post('/:workoutId/exercises', async (req, res) => {
   try {
     const uid = req.userId;
     const { workoutId } = req.params;
     const exercise = req.body;
-    
-    // Get current max position to place new exercise at the end
-    const lastExerciseSnapshot = await db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .doc(workoutId)
-      .collection('exercises')
-      .orderBy('position', 'desc')
-      .limit(1)
-      .get();
-    
-    // Calculate new position (10 apart to leave room for reordering)
-    let position = 10;
-    if (!lastExerciseSnapshot.empty) {
-      position = (lastExerciseSnapshot.docs[0].data().position || 0) + 10;
-    }
-    
-    // Add position field to exercise
-    const exerciseWithPosition = {
-      ...exercise,
-      position,
-      createdAt: new Date().toISOString() // Keep createdAt for reference
-    };
-    
     const workoutRef = db.collection('users').doc(uid).collection('workouts').doc(workoutId);
+
     const workoutDoc = await workoutRef.get();
     if (!workoutDoc.exists) { 
       return res.status(404).json({ error: 'Workout not found' });
     }
 
     const exercisesCollectionRef = workoutRef.collection('exercises');
-    const newExerciseRef = await exercisesCollectionRef.add(exerciseWithPosition);
+    const newExerciseRef = await exercisesCollectionRef.add(exercise);
 
     res.status(201).json({ 
       message: 'Exercise added successfully.',
       exerciseId: newExerciseRef.id,
-      position
     });
   } catch (error) {
     console.error('Error adding exercise:', error);
@@ -376,38 +337,6 @@ router.put('/:workoutId/exercises/:exerciseId', async (req, res) => {
     res.status(200).json({ message: 'Exercise updated successfully.' });
   } catch (error) {
     console.error('Error updating exercise:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Reorder an exercise (move up or down in list)
-router.post('/:workoutId/exercises/:exerciseId/reorder', async (req, res) => {
-  try {
-    const uid = req.userId;
-    const { workoutId, exerciseId } = req.params;
-    const { newPosition } = req.body;
-    
-    if (newPosition === undefined || typeof newPosition !== 'number') {
-      return res.status(400).json({ error: 'newPosition is required and must be a number' });
-    }
-
-    const exerciseRef = db
-      .collection('users')
-      .doc(uid)
-      .collection('workouts')
-      .doc(workoutId)
-      .collection('exercises')
-      .doc(exerciseId);
-
-    const exerciseDoc = await exerciseRef.get();
-    if (!exerciseDoc.exists) {
-      return res.status(404).json({ error: 'Exercise not found' });
-    }
-
-    await exerciseRef.update({ position: newPosition });
-    res.status(200).json({ message: 'Exercise reordered successfully' });
-  } catch (error) {
-    console.error('Error reordering exercise:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -612,67 +541,5 @@ router.delete('/:workoutId', async (req, res) => {
     res.status(500).json({ error: 'Failed to delete workout. Please try again later.' });
   }
 });
-
-// Run this once as an admin function or endpoint
-async function backfillCreatedAt(userId) {
-  const workoutsSnapshot = await db
-    .collection('users')
-    .doc(userId)
-    .collection('workouts')
-    .get();
-    
-  for (const workoutDoc of workoutsSnapshot.docs) {
-    const exercisesSnapshot = await workoutDoc.ref.collection('exercises').get();
-    const batch = db.batch();
-    let count = 0;
-    
-    exercisesSnapshot.docs.forEach((doc, index) => {
-      const data = doc.data();
-      if (!data.createdAt) {
-        // Add timestamps spaced 1 second apart to preserve order
-        batch.update(doc.ref, { 
-          createdAt: new Date(Date.now() - (index * 1000)).toISOString() 
-        });
-        count++;
-      }
-    });
-    
-    if (count > 0) {
-      await batch.commit();
-      console.log(`Updated ${count} exercises in workout ${workoutDoc.id}`);
-    }
-  }
-}
-
-// Backfill position values for exercises
-async function backfillPositions(userId) {
-  const workoutsSnapshot = await db
-    .collection('users')
-    .doc(userId)
-    .collection('workouts')
-    .get();
-    
-  for (const workoutDoc of workoutsSnapshot.docs) {
-    // Get exercises ordered by createdAt first
-    const exercisesSnapshot = await workoutDoc.ref
-      .collection('exercises')
-      .orderBy('createdAt', 'asc')
-      .get();
-    
-    if (exercisesSnapshot.empty) continue;
-    
-    const batch = db.batch();
-    let position = 10;
-    
-    exercisesSnapshot.docs.forEach((doc) => {
-      // Set position with 10-unit gaps
-      batch.update(doc.ref, { position });
-      position += 10;
-    });
-    
-    await batch.commit();
-    console.log(`Updated positions for ${exercisesSnapshot.docs.length} exercises in workout ${workoutDoc.id}`);
-  }
-}
 
 module.exports = router;
