@@ -16,17 +16,84 @@ const getAuthToken = async () => {
   return authToken || await user.getIdToken();
 };
 
+// Function to ensure all workouts have an order field - with fallback
+export const migrateWorkoutOrders = async () => {
+  try {
+    const token = await getAuthToken();
+    console.log('Running workout order migration...');
+    
+    try {
+      // First try the dedicated endpoint
+      const response = await axios.post(
+        'https://lify-app-production.up.railway.app/api/workouts/migrate/add-order-fields',
+        {},
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      console.log('Migration API response:', response.data);
+      return response.data;
+    } catch (apiError) {
+      console.log('Migration API failed, using manual approach');
+      
+      // If the API fails, perform the migration manually
+      const workoutsResponse = await axios.get(
+        'https://lify-app-production.up.railway.app/api/workouts',
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      const workouts = workoutsResponse.data;
+      console.log(`Found ${workouts.length} workouts to check for order`);
+      
+      // Update each workout that doesn't have an order
+      for (let i = 0; i < workouts.length; i++) {
+        const workout = workouts[i];
+        if (workout.order === undefined) {
+          console.log(`Setting order ${i} for workout ${workout.id}`);
+          try {
+            await updateWorkoutOrder(workout.id, i);
+          } catch (updateError) {
+            console.log(`Failed to update order for workout ${workout.id}`, updateError);
+          }
+        }
+      }
+      
+      return { message: 'Manual migration complete' };
+    }
+  } catch (error) {
+    console.error('All migration approaches failed:', error);
+    // Continue even if migration fails
+    return { error: 'Migration failed', message: String(error) };
+  }
+};
+
+// Enhanced getWorkouts function that logs order fields
 export const getWorkouts = async () => {
   try {
     const token = await getAuthToken();
     console.log('Fetching workouts with token:', token);
+    
     const response = await axios.get('https://lify-app-production.up.railway.app/api/workouts', {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
-    return response.data;
+    // Debug log to check if workouts have order fields
+    const workouts = response.data;
+    console.log('Received workouts with order information:');
+    workouts.forEach((w: any) => {
+      console.log(`Workout '${w.name}': order=${w.order}, created=${w.createdAt}`);
+    });
+
+    return workouts;
   } catch (error) {
     console.error('Error fetching workouts:', error);
     throw error;
@@ -406,18 +473,80 @@ export const getLastCompletedSession = async (workoutId: string) => {
   }
 };
 
-// Update a workout
-export const updateWorkout = async (workoutId: string, workoutData: any) => {
+// Improved function for updating workout order
+export const updateWorkoutOrder = async (workoutId: string, newPosition: number) => {
   try {
     const token = await getAuthToken();
-    const baseUrl = 'https://lify-app-production.up.railway.app';
-    const url = `${baseUrl}/api/workouts/${workoutId}/complete`; // Using the complete endpoint from backend
+    console.log('Updating workout order:', { workoutId, position: newPosition });
     
-    console.log('Updating workout with data:', JSON.stringify(workoutData, null, 2));
+    try {
+      // First try the dedicated order endpoint
+      const orderResponse = await axios.put(
+        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/order`,
+        { order: newPosition },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      console.log('Order update successful:', orderResponse.data);
+      return orderResponse.data;
+    } catch (orderError) {
+      console.log('Order endpoint failed, trying complete approach');
+      
+      // If order endpoint fails, use the complete approach
+      // First fetch the current workout to get the name and exercises
+      const workoutResponse = await axios.get(
+        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}`,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      const workoutData = workoutResponse.data;
+      const { name, exercises = [] } = workoutData;
+      
+      // Now update with all required fields plus the new order
+      const response = await axios.put(
+        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/complete`,
+        { 
+          name,
+          exercises,
+          order: newPosition,
+          position: newPosition // Include both for compatibility
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      console.log('Workout complete update response:', response.data);
+      return response.data;
+    }
+  } catch (error) {
+    console.error('All order update methods failed:', error);
+    throw error;
+  }
+};
+
+// Fallback function with improved handling for missing exercises
+export const updateWorkoutSimple = async (workoutId: string, data: any) => {
+  try {
+    const token = await getAuthToken();
+    console.log('Simple workout update:', { workoutId, data });
     
-    const response = await axios.put(
-      url,
-      workoutData,
+    // First fetch current data
+    const workoutResponse = await axios.get(
+      `https://lify-app-production.up.railway.app/api/workouts/${workoutId}`,
       {
         headers: {
           'Content-Type': 'application/json',
@@ -425,15 +554,81 @@ export const updateWorkout = async (workoutId: string, workoutData: any) => {
         },
       }
     );
-
-    if (response.status !== 200) {
-      throw new Error(`Failed to update workout: ${response.statusText}`);
+    
+    const workoutData = workoutResponse.data;
+    console.log('Received workout data:', JSON.stringify(workoutData, null, 2));
+    
+    let { exercises } = workoutData;
+    
+    // If exercises is missing or empty, check for exercise previews
+    if (!exercises || !Array.isArray(exercises) || exercises.length === 0) {
+      console.log('Workout has no exercises, checking previews');
+      
+      // Get all workouts
+      const allWorkoutsResponse = await axios.get(
+        `https://lify-app-production.up.railway.app/api/workouts`,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      const workouts = allWorkoutsResponse.data;
+      const thisWorkout = workouts.find((w: any) => w.id === workoutId);
+      
+      if (thisWorkout && thisWorkout.exercisePreview && thisWorkout.exercisePreview.length > 0) {
+        exercises = thisWorkout.exercisePreview.map((ex: any) => ({
+          id: ex.id,
+          name: ex.name,
+          position: 10, // Default position
+          sets: 3,      // Default values
+          reps: 10,
+          weight: 0
+        }));
+        console.log('Using exercise previews as exercises:', exercises);
+      } else {
+        exercises = [];
+        console.log('No exercises or previews found, using empty array');
+      }
     }
-
-    console.log('Workout updated successfully:', response.data);
+    
+    // Ensure we have a name
+    const name = data.name || workoutData.name;
+    if (!name) {
+      throw new Error('Workout name is required but not found');
+    }
+    
+    const updateData = {
+      name,
+      exercises,
+      updatedAt: new Date().toISOString()
+    };
+    
+    console.log('Sending complete workout update with:', updateData);
+    
+    const response = await axios.put(
+      `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/complete`,
+      updateData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    
     return response.data;
   } catch (error) {
-    console.error('Error updating workout:', error);
+    console.error('Error with simple workout update:', error);
+    // If we get here, we've tried everything
+    if (axios.isAxiosError(error)) {
+      console.error('Final error details:', {
+        status: error.response?.status,
+        data: error.response?.data
+      });
+    }
     throw error;
   }
 };

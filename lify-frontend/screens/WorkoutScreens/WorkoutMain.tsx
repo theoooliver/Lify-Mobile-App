@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { SafeAreaView, View, Text, FlatList, ActivityIndicator, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { getWorkouts } from '../../apiService';
+import { getWorkouts, updateWorkoutOrder, updateWorkoutSimple, migrateWorkoutOrders } from '../../apiService';
 import { auth } from '../../firebaseConfig';
 import WorkoutCard from '../../components/WorkoutCard';
 import RoutineHandler from '../../components/RoutineHandler';
@@ -15,14 +15,13 @@ interface Workout {
   name: string;
   createdAt: string;
   exercises: string[];
-  exercisePreview?: { name: string }[]; // Add this property to match the usage
-  // Add more fields as needed
+  exercisePreview?: { name: string }[];
+  order?: number;
 }
 
 interface Exercise {
   id: string;
   name: string;
-  // Add more fields as needed
 }
 
 const WorkoutMain = ({ navigation }: { navigation: any }) => {
@@ -33,8 +32,8 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
   const [filteredWorkouts, setFilteredWorkouts] = useState<Workout[]>([]);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [optionsModalVisible, setOptionsModalVisible] = useState(false);
-  
-  // Create a ref for the RoutineHandler to persist across renders
+  const [isReorderMode, setIsReorderMode] = useState(false);
+
   const routineHandlerRef = useRef(
     new RoutineHandler({
       navigation,
@@ -43,11 +42,42 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     })
   );
 
-  const fetchWorkouts = async () => {
+  const fetchWorkouts = async (shouldRunMigration = false) => {
     try {
+      // First run migration if requested
+      if (shouldRunMigration) {
+        console.log('Running workout order migration...');
+        try {
+          const migrationResult = await migrateWorkoutOrders();
+          console.log('Migration completed:', migrationResult);
+        } catch (migrationError) {
+          console.error('Migration error but continuing:', migrationError);
+        }
+      }
+
       const data = await getWorkouts();
       console.log('Fetched workouts:', data);
-      setWorkouts(data);
+
+      // Log each workout's order value
+      data.forEach((workout: Workout) => {
+        console.log(`Workout ${workout.name}: order=${workout.order}, id=${workout.id}`);
+      });
+
+      // Sort workouts by order property if available
+      const sortedWorkouts = [...data].sort((a, b) => {
+        if (a.order !== undefined && b.order !== undefined) {
+          return a.order - b.order;
+        } else if (a.order !== undefined) {
+          return -1; // Put workouts with order first
+        } else if (b.order !== undefined) {
+          return 1;
+        }
+        // Fall back to sorting by creation date if no order
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+      console.log('Sorted workouts order:', sortedWorkouts.map(w => w.name));
+      setWorkouts(sortedWorkouts);
     } catch (error) {
       console.error('Error fetching workouts:', error);
     } finally {
@@ -81,7 +111,8 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
 
   useFocusEffect(
     React.useCallback(() => {
-      fetchWorkouts();
+      // Run migration when screen is first focused
+      fetchWorkouts(true);
     }, [])
   );
 
@@ -117,17 +148,151 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
   };
 
+  const refreshWorkouts = async () => {
+    try {
+      setLoading(true);
+      await fetchWorkouts();
+      setIsReorderMode(false);
+    } catch (error) {
+      console.error('Error refreshing workouts:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleReorderMode = () => {
+    if (isReorderMode) {
+      refreshWorkouts();
+    } else {
+      setIsReorderMode(true);
+    }
+  };
+
+  const moveWorkout = async (id: string, direction: 'up' | 'down') => {
+    const currentIndex = filteredWorkouts.findIndex(w => w.id === id);
+    if (
+      (direction === 'up' && currentIndex <= 0) || 
+      (direction === 'down' && currentIndex >= filteredWorkouts.length - 1)
+    ) {
+      return;
+    }
+
+    const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    const updatedWorkouts = [...filteredWorkouts];
+    const [movedItem] = updatedWorkouts.splice(currentIndex, 1);
+    updatedWorkouts.splice(newIndex, 0, movedItem);
+
+    setFilteredWorkouts(updatedWorkouts);
+
+    setWorkouts(currentWorkouts => {
+      const updatedOriginal = [...currentWorkouts];
+      updatedWorkouts.forEach((workout, index) => {
+        const originalIndex = updatedOriginal.findIndex(w => w.id === workout.id);
+        if (originalIndex >= 0) {
+          updatedOriginal[originalIndex] = { ...updatedOriginal[originalIndex], order: index };
+        }
+      }); 
+      return updatedOriginal;
+    });
+
+    try {
+      // Start with loading state
+      setLoading(true);
+
+      // Calculate new order value based on current position in filtered workouts
+      const allIds = filteredWorkouts.map(w => w.id);
+      const newPositions: { [key: string]: number } = {};
+
+      // Assign new positions to all workouts to maintain consistent ordering
+      allIds.forEach((workoutId, index) => {
+        newPositions[workoutId] = index;
+      });
+
+      console.log('New workout positions:', newPositions);
+
+      // Update the moved workout first
+      try {
+        await updateWorkoutOrder(id, newPositions[id]);
+        console.log(`Successfully updated workout ${id} to position ${newPositions[id]}`);
+      } catch (orderError) {
+        console.log('Order update failed, trying fallback method');
+        const movedItem = filteredWorkouts.find(w => w.id === id);
+        if (movedItem) {
+          await updateWorkoutSimple(id, { 
+            name: movedItem.name,
+            order: newPositions[id]
+          });
+        }
+      }
+
+      // Refresh all workouts
+      await fetchWorkouts();
+    } catch (error) {
+      console.error('All update methods failed:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    setFilteredWorkouts(workouts);
+    const sortedWorkouts = [...workouts].sort((a, b) => {
+      if (a.order !== undefined && b.order !== undefined) {
+        return a.order - b.order;
+      }
+      return 0;
+    });
+
+    setFilteredWorkouts(sortedWorkouts);
   }, [workouts]);
+
+  const renderItem = ({ item }: { item: Workout }) => {
+    return (
+      <View>
+        {isReorderMode && (
+          <View style={styles.reorderControls}>
+            <TouchableOpacity 
+              onPress={() => moveWorkout(item.id, 'up')}
+              style={styles.reorderButton}
+              disabled={filteredWorkouts.indexOf(item) === 0}
+            >
+              <MaterialCommunityIcons 
+                name="chevron-up" 
+                size={24} 
+                color={filteredWorkouts.indexOf(item) === 0 ? COLORS.text.tertiary : COLORS.text.secondary} 
+              />
+            </TouchableOpacity>
+            <TouchableOpacity 
+              onPress={() => moveWorkout(item.id, 'down')}
+              style={styles.reorderButton}
+              disabled={filteredWorkouts.indexOf(item) === filteredWorkouts.length - 1}
+            >
+              <MaterialCommunityIcons 
+                name="chevron-down" 
+                size={24} 
+                color={filteredWorkouts.indexOf(item) === filteredWorkouts.length - 1 ? COLORS.text.tertiary : COLORS.text.secondary} 
+              />
+            </TouchableOpacity>
+          </View>
+        )}
+        <WorkoutCard
+          name={item.name}
+          preview={exercisePreviews[item.id] || 'Loading...'}
+          onPress={() => routineHandler.handleWorkoutPress(item.id, item.exercises)}
+          onDelete={() => routineHandler.handleDeleteWorkout(item.id)}
+          onStartRoutine={() => routineHandler.handleStartRoutine(item.id)}
+          onDuplicate={() => routineHandler.handleDuplicateWorkout(item.id)}
+          onEdit={() => routineHandler.handleEditWorkout(item.id)}
+        />
+      </View>
+    );
+  };
+
+  const routineHandler = routineHandlerRef.current;
 
   const closeOptionsModal = () => {
     console.log('Closing options modal...');
     setOptionsModalVisible(false);
   };
-
-  // Get the handler methods from the ref
-  const routineHandler = routineHandlerRef.current;
 
   if (loading) {
     return (
@@ -151,7 +316,6 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
           <View style={styles.headerPlaceholder} />
         </View>
       </View>
-      
       <View style={styles.container}>
         <View style={styles.buttonRow}>
           <TouchableOpacity
@@ -161,13 +325,24 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
             <MaterialCommunityIcons name="clipboard-text-outline" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
             <Text style={styles.buttonText}>New Routine</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.exploreButton} onPress={toggleSearch}>
-            <FontAwesome name="search" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
-            <Text style={styles.buttonText}>Explore</Text>
-          </TouchableOpacity>
+          
+          {filteredWorkouts.length > 1 ? (
+            <TouchableOpacity 
+              style={[styles.exploreButton, isReorderMode && styles.activeButton]} 
+              onPress={toggleReorderMode}
+            >
+              <MaterialCommunityIcons name="order-alphabetical-ascending" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
+              <Text style={styles.buttonText}>{isReorderMode ? 'Done' : 'Reorder'}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.exploreButton} onPress={toggleSearch}>
+              <FontAwesome name="search" size={20} color={COLORS.text.onPrimary} style={styles.icon} />
+              <Text style={styles.buttonText}>Explore</Text>
+            </TouchableOpacity>
+         )}
         </View>
         
-        {isSearchVisible && (
+        {isSearchVisible && !isReorderMode && (
           <View style={styles.searchContainer}>
             <TextInput
               style={styles.searchInput}
@@ -179,32 +354,25 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
           </View>
         )}
         
+        {isReorderMode && (
+          <View style={styles.reorderInstructionsContainer}>
+            <Text style={styles.reorderInstructions}>
+              Use the arrows to reorder workouts
+            </Text>
+          </View>
+        )}
         <View style={styles.workoutListContainer}>
           {filteredWorkouts.length > 0 ? (
             <FlatList
               data={filteredWorkouts}
               keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <WorkoutCard
-                  name={item.name}
-                  preview={exercisePreviews[item.id] || 'Loading...'}
-                  onPress={() => routineHandler.handleWorkoutPress(
-                    item.id, 
-                    item.exercises
-                  )}
-                  onDelete={() => routineHandler.handleDeleteWorkout(item.id)}
-                  onStartRoutine={() => routineHandler.handleStartRoutine(item.id)}
-                  onDuplicate={() => routineHandler.handleDuplicateWorkout(item.id)}
-                  onEdit={() => routineHandler.handleEditWorkout(item.id)} // Add the edit handler
-                />
-              )}
+              renderItem={renderItem}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ 
-                paddingBottom: 50,
+                paddingBottom: 50, 
                 flexGrow: 1,
               }}
               showsVerticalScrollIndicator={false}
-              scrollEnabled={true}
             />
           ) : (
             <View style={styles.emptyStateContainer}>
@@ -266,19 +434,16 @@ const styles = StyleSheet.create({
     padding: SPACING.s,
     borderRadius: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   headerPlaceholder: {
-    width: 40, // Same width as the back button for balance
+    width: 40,
+    height: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   container: {
     flex: 1,
     padding: SPACING.l,
     backgroundColor: COLORS.background,
-    marginTop: SPACING.m,
   },
   loadingContainer: {
     flex: 1,
@@ -397,9 +562,43 @@ const styles = StyleSheet.create({
   },
   modalButtonText: {
     ...TYPOGRAPHY.button,
-    color: COLORS.text.onPrimary,
+    color: COLORS.accent || '#FF6B6B',
   },
-  // Keep any other necessary styles from the original component
+  activeButton: {
+    backgroundColor: COLORS.accent || '#FF6B6B',
+  },
+  reorderControls: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: -10,
+    zIndex: 10,
+    marginRight: 10,
+  },
+  reorderButton: {
+    padding: 8,
+    marginHorizontal: 4,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.5,
+  },
+  reorderInstructionsContainer: {
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    padding: SPACING.m,
+    borderRadius: 8,
+    marginBottom: SPACING.m,
+    alignItems: 'center',
+  },
+  reorderInstructions: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.secondary,
+    fontStyle: 'italic',
+  },
 });
 
 export default WorkoutMain;
