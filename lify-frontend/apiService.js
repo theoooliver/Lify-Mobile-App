@@ -30,4 +30,13 @@ export const getWorkouts = async () => {
   }
 };
 
-// You can add additional API functions as needed.
+// Function to update a workout
+export const updateWorkout = async (id, data) => {
+  try {
+    const response = await apiClient.put(`/workouts/${id}`, data);
+    return response.data;
+  } catch (error) {
+    console.error('Error updating workout:', error);
+    throw error;
+  }
+};

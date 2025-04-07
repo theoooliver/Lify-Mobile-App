@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getFirestore, doc, setDoc, collection, deleteDoc, writeBatch } = require('firebase-admin/firestore');
+const admin = require('firebase-admin');
 const db = getFirestore();
 
 // Middleware to extract user ID from the request
@@ -227,36 +228,72 @@ router.post('/:workoutId/duplicate', async (req, res) => {
 // Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
   try {
-    const snapshot = await db
-      .collection('users')
-      .doc(req.userId)
-      .collection('workouts')
-      .orderBy('createdAt', 'desc')
-      .get();
-
-    const workouts = await Promise.all(
-      snapshot.docs.map(async (doc) => {
-        const workoutData = { id: doc.id, ...doc.data() };
-
+    console.log('Fetching workouts with ordering...');
+    const workoutsRef = db.collection('users').doc(req.userId).collection('workouts');
+    
+    // Improved approach: first get all workouts
+    const allWorkoutsSnapshot = await workoutsRef.get();
+    let workouts = [];
+    
+    // Check if any workout has an order field that is numeric
+    let hasOrderField = false;
+    allWorkoutsSnapshot.forEach(doc => {
+      const data = doc.data();
+      workouts.push({ id: doc.id, ...data });
+      
+      if (data.order !== undefined && data.order !== null && typeof data.order === 'number') {
+        hasOrderField = true;
+      }
+    });
+    
+    console.log(`Found ${workouts.length} workouts, hasOrderField: ${hasOrderField}`);
+    
+    // Sort workouts by order if available, otherwise by creation date
+    if (hasOrderField) {
+      console.log('Sorting workouts by order field');
+      workouts.sort((a, b) => {
+        // If both have order fields, sort by order
+        if (a.order !== undefined && b.order !== undefined) {
+          return a.order - b.order;
+        }
+        // If only one has order, prioritize the one with order
+        else if (a.order !== undefined) {
+          return -1;
+        }
+        else if (b.order !== undefined) {
+          return 1;
+        }
+        // Otherwise sort by creation date (newest first)
+        else {
+          return new Date(b.createdAt) - new Date(a.createdAt);
+        }
+      });
+    } else {
+      console.log('Sorting workouts by creation date');
+      workouts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+    
+    // Now proceed with fetching exercise previews
+    const workoutsWithPreviews = await Promise.all(
+      workouts.map(async (workout) => {
         try {
           // Try with position ordering first
           const exercisesSnapshot = await db
             .collection('users')
             .doc(req.userId)
             .collection('workouts')
-            .doc(doc.id)
+            .doc(workout.id)
             .collection('exercises')
             .orderBy('position', 'asc')
             .limit(5)
             .get();
           
-          // If no results with position, try without ordering
           if (exercisesSnapshot.empty) {
             const fallbackSnapshot = await db
               .collection('users')
               .doc(req.userId)
               .collection('workouts')
-              .doc(doc.id)
+              .doc(workout.id)
               .collection('exercises')
               .limit(5)
               .get();
@@ -266,25 +303,24 @@ router.get('/', async (req, res) => {
               name: doc.data().name || 'Unnamed Exercise'
             }));
             
-            return { ...workoutData, exercisePreview };
+            return { ...workout, exercisePreview };
           }
           
-          // Normal case with positioned exercises
           const exercisePreview = exercisesSnapshot.docs.map(doc => ({
             id: doc.id,
             name: doc.data().name || 'Unnamed Exercise'
           }));
           
-          return { ...workoutData, exercisePreview };
+          return { ...workout, exercisePreview };
         } catch (err) {
-          console.error(`Error fetching exercises for workout ${doc.id}:`, err);
-          // Return empty preview if there's an error
-          return { ...workoutData, exercisePreview: [] };
+          console.error(`Error fetching exercises for workout ${workout.id}:`, err);
+          return { ...workout, exercisePreview: [] };
         }
       })
     );
 
-    res.status(200).json(workouts);
+    console.log(`Returning ${workoutsWithPreviews.length} workouts with exercise previews`);
+    res.status(200).json(workoutsWithPreviews);
   } catch (error) {
     console.error('Error fetching workouts with exercise previews:', error);
     res.status(500).json({ error: error.message });
@@ -331,7 +367,6 @@ router.get('/:workoutId', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
 
 // Add an exercise to a workout - with position field
 router.post('/:workoutId/exercises', async (req, res) => {
@@ -497,7 +532,7 @@ router.put('/:workoutId/complete', async (req, res) => {
   try {
     const uid = req.userId;
     const { workoutId } = req.params;
-    const { name, exercises } = req.body;
+    const { name, exercises, position } = req.body;
 
     console.log(`Updating workout ${workoutId} with data:`, JSON.stringify(req.body, null, 2));
 
@@ -521,8 +556,17 @@ router.put('/:workoutId/complete', async (req, res) => {
 
     console.log(`Updating workout ${workoutId} with name ${name} and ${exercises.length} exercises`);
 
-    // 1. Update workout name
-    await workoutRef.update({ name });
+    // Update data object - include order field if position is provided
+    const updateData = { name };
+    
+    // If a position/order was provided, store it
+    if (position !== undefined) {
+      console.log(`Setting workout order to ${position}`);
+      updateData.order = Number(position); // Ensure it's stored as a number
+    }
+
+    // 1. Update workout name and order if provided
+    await workoutRef.update(updateData);
 
     // 2. Get existing exercises
     const exercisesSnapshot = await workoutRef.collection('exercises').get();
@@ -776,6 +820,53 @@ router.post('/migrate/add-positions', async (req, res) => {
   }
 });
 
+// Add a new migration function to ensure all workouts have order fields
+router.post('/migrate/add-order-fields', async (req, res) => {
+  try {
+    const uid = req.userId;
+    
+    console.log(`Running order migration for user ${uid}`);
+    
+    // Get all user's workouts
+    const workoutsSnapshot = await db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .get();
+    
+    let totalUpdated = 0;
+    
+    // Process in batches for better performance
+    const batch = db.batch();
+    
+    // For each workout, update order field if missing
+    workoutsSnapshot.docs.forEach((doc, index) => {
+      const data = doc.data();
+      
+      if (data.order === undefined) {
+        // Set order based on creation date (newer workouts first)
+        // We invert the index so newer workouts come first in the default sort
+        const order = workoutsSnapshot.docs.length - index - 1;
+        
+        console.log(`Setting order ${order} for workout ${doc.id} - ${data.name}`);
+        batch.update(doc.ref, { order });
+        totalUpdated++;
+      }
+    });
+    
+    if (totalUpdated > 0) {
+      await batch.commit();
+    }
+    
+    res.status(200).json({ 
+      message: `Migration complete. Added order fields to ${totalUpdated} workouts.`
+    });
+  } catch (error) {
+    console.error('Error during order field migration:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Log timer information for an exercise
 router.post('/:workoutId/exercises/:exerciseId/timer', async (req, res) => {
   try {
@@ -807,10 +898,15 @@ router.post('/:workoutId/exercises/:exerciseId/timer', async (req, res) => {
       timestamp: new Date().toISOString()
     };
     
-    // Update the exercise with the new timer log
+    // Update the exercise with the new timer log - fix the admin.firestore reference
+    // First get any existing timer logs
+    const currentData = exerciseDoc.data();
+    const timerLogs = currentData.timerLogs || [];
+    timerLogs.push(timerLog);
+    
     await exerciseRef.update({
       restTimer: duration, // Update default rest timer for future sets
-      timerLogs: admin.firestore.FieldValue.arrayUnion(timerLog)
+      timerLogs: timerLogs // Use regular array instead of FieldValue.arrayUnion
     });
     
     res.status(200).json({ 
@@ -933,6 +1029,42 @@ router.post('/:workoutId/exercises/:exerciseId/completedSet', async (req, res) =
     });
   } catch (error) {
     console.error('Error recording completed set:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add a dedicated endpoint for updating workout order only
+router.put('/:workoutId/order', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+    const { order } = req.body;
+    
+    if (order === undefined || typeof order !== 'number') {
+      return res.status(400).json({ error: 'order must be a number' });
+    }
+    
+    const workoutRef = db
+      .collection('users')
+      .doc(uid)
+      .collection('workouts')
+      .doc(workoutId);
+      
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+    
+    console.log(`Setting order ${order} for workout ${workoutId}`);
+    await workoutRef.update({ order });
+    
+    res.status(200).json({ 
+      message: 'Workout order updated successfully',
+      id: workoutId,
+      order
+    });
+  } catch (error) {
+    console.error('Error updating workout order:', error);
     res.status(500).json({ error: error.message });
   }
 });
