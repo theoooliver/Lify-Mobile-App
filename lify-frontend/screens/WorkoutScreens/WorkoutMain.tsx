@@ -17,6 +17,7 @@ interface Workout {
   exercises: string[];
   exercisePreview?: { name: string }[];
   order?: number;
+  position?: number;
 }
 
 interface Exercise {
@@ -58,25 +59,21 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
       const data = await getWorkouts();
       console.log('Fetched workouts:', data);
 
-      // Log each workout's order value
-      data.forEach((workout: Workout) => {
-        console.log(`Workout ${workout.name}: order=${workout.order}, id=${workout.id}`);
-      });
-
-      // Sort workouts by order property if available
+      // Sort workouts by order or position property if available
       const sortedWorkouts = [...data].sort((a, b) => {
+        // First try to sort by order field
         if (a.order !== undefined && b.order !== undefined) {
           return a.order - b.order;
-        } else if (a.order !== undefined) {
-          return -1; // Put workouts with order first
-        } else if (b.order !== undefined) {
-          return 1;
+        } 
+        // Then try to sort by position field
+        else if (a.position !== undefined && b.position !== undefined) {
+          return a.position - b.position;
         }
-        // Fall back to sorting by creation date if no order
+        // Fall back to sorting by creation date
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
 
-      console.log('Sorted workouts order:', sortedWorkouts.map(w => w.name));
+      console.log('Sorted workouts:', sortedWorkouts.map(w => `${w.name} (order=${w.order}, position=${w.position})`));
       setWorkouts(sortedWorkouts);
     } catch (error) {
       console.error('Error fetching workouts:', error);
@@ -178,57 +175,45 @@ const WorkoutMain = ({ navigation }: { navigation: any }) => {
     }
 
     const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    
+    // Create a copy of filteredWorkouts and move the workout
     const updatedWorkouts = [...filteredWorkouts];
     const [movedItem] = updatedWorkouts.splice(currentIndex, 1);
     updatedWorkouts.splice(newIndex, 0, movedItem);
 
+    // Update the UI immediately to provide feedback
     setFilteredWorkouts(updatedWorkouts);
 
+    // Update the main workouts array with new order values
     setWorkouts(currentWorkouts => {
       const updatedOriginal = [...currentWorkouts];
       updatedWorkouts.forEach((workout, index) => {
         const originalIndex = updatedOriginal.findIndex(w => w.id === workout.id);
         if (originalIndex >= 0) {
-          updatedOriginal[originalIndex] = { ...updatedOriginal[originalIndex], order: index };
+          updatedOriginal[originalIndex] = { 
+            ...updatedOriginal[originalIndex], 
+            order: index,
+            position: index * 10 // Also set position property for backend compatibility
+          };
         }
       }); 
       return updatedOriginal;
     });
 
     try {
-      // Start with loading state
       setLoading(true);
-
-      // Calculate new order value based on current position in filtered workouts
-      const allIds = filteredWorkouts.map(w => w.id);
-      const newPositions: { [key: string]: number } = {};
-
-      // Assign new positions to all workouts to maintain consistent ordering
-      allIds.forEach((workoutId, index) => {
-        newPositions[workoutId] = index;
-      });
-
-      console.log('New workout positions:', newPositions);
-
-      // Update the moved workout first
-      try {
-        await updateWorkoutOrder(id, newPositions[id]);
-        console.log(`Successfully updated workout ${id} to position ${newPositions[id]}`);
-      } catch (orderError) {
-        console.log('Order update failed, trying fallback method');
-        const movedItem = filteredWorkouts.find(w => w.id === id);
-        if (movedItem) {
-          await updateWorkoutSimple(id, { 
-            name: movedItem.name,
-            order: newPositions[id]
-          });
-        }
-      }
-
-      // Refresh all workouts
-      await fetchWorkouts();
+      
+      // Try to update the workout position on the server
+      await updateWorkoutOrder(id, newIndex);
+      console.log(`Successfully updated workout ${id} to position ${newIndex}`);
+      
+      // After a short delay, refresh all workouts to ensure consistent state
+      setTimeout(() => {
+        fetchWorkouts(false);
+      }, 500);
     } catch (error) {
-      console.error('All update methods failed:', error);
+      console.error('Failed to update workout order:', error);
+      // Show error but don't revert UI state to avoid confusion
     } finally {
       setLoading(false);
     }
