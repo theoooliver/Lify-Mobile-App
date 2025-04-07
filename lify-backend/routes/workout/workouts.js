@@ -61,11 +61,24 @@ router.post('/', async (req, res) => {
       newWorkoutName = baseNameExists ? `${name} (${maxSuffix + 1 || 1})` : name;
     }
 
-    // Create a new workout document with the newWorkoutName
+    // Get the highest position (lowest numerical value is at the top)
+    const highestPositionDoc = await workoutsCollectionRef
+      .orderBy('position', 'asc')
+      .limit(1)
+      .get();
+      
+    // Set position to be first (lowest value)
+    let position = 10;
+    if (!highestPositionDoc.empty) {
+      position = highestPositionDoc.docs[0].data().position - 10;
+    }
+    
+    // Create workout with position
     const workoutRef = workoutsCollectionRef.doc(); // Auto-generate a new workout ID
     const workoutData = {
       name: newWorkoutName,
       createdAt: new Date().toISOString(),
+      position: position,
     };
 
     await workoutRef.set(workoutData);
@@ -227,12 +240,23 @@ router.post('/:workoutId/duplicate', async (req, res) => {
 // Get all workouts for a user with exercise previews
 router.get('/', async (req, res) => {
   try {
-    const snapshot = await db
+    // Try to order by position first
+    let snapshot = await db
       .collection('users')
       .doc(req.userId)
       .collection('workouts')
-      .orderBy('createdAt', 'desc')
+      .orderBy('position', 'asc')  // Order by position
       .get();
+    
+    // If no results, fall back to createdAt
+    if (snapshot.empty) {
+      snapshot = await db
+        .collection('users')
+        .doc(req.userId)
+        .collection('workouts')
+        .orderBy('createdAt', 'desc')
+        .get();
+    }
 
     const workouts = await Promise.all(
       snapshot.docs.map(async (doc) => {
@@ -458,6 +482,39 @@ router.put('/:workoutId/exercises/:exerciseId/reorder', async (req, res) => {
     });
   } catch (error) {
     console.error('Error reordering exercise:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Reorder a workout in the list
+router.put('/:workoutId/reorder', async (req, res) => {
+  try {
+    const uid = req.userId;
+    const { workoutId } = req.params;
+    const { newPosition } = req.body;
+    
+    if (newPosition === undefined || typeof newPosition !== 'number') {
+      return res.status(400).json({ error: 'newPosition is required and must be a number' });
+    }
+
+    const workoutRef = db.collection('users').doc(uid).collection('workouts').doc(workoutId);
+    
+    // Check if workout exists
+    const workoutDoc = await workoutRef.get();
+    if (!workoutDoc.exists) {
+      return res.status(404).json({ error: 'Workout not found' });
+    }
+
+    // Update the position
+    await workoutRef.update({ position: newPosition });
+    
+    res.status(200).json({ 
+      message: 'Workout position updated successfully',
+      workoutId,
+      position: newPosition
+    });
+  } catch (error) {
+    console.error('Error reordering workout:', error);
     res.status(500).json({ error: error.message });
   }
 });
