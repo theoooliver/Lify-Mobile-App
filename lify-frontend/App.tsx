@@ -21,6 +21,7 @@ import RunningMap from './screens/RunningScreens/GoalRunScreen';
 import RunningSessionScreen from './screens/RunningScreens/RunningSessionScreen';
 import RunningHistoryScreen from './screens/RunningScreens/RunningHistoryScreen';
 import GoalRunScreen from './screens/RunningScreens/GoalRunScreen';
+import DietDisplay from './screens/DietScreens/MealDisplay';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from './styles/StyleSystem';
 
@@ -65,6 +66,7 @@ export default function App() {
           <Stack.Screen name="RunningHistoryScreen" component={RunningHistoryScreen} />
           <Stack.Screen name="CalorieCalculator" component={CalorieCalculator} />
           <Stack.Screen name="DietMeals" component={DietMeals} />
+          <Stack.Screen name="MealDisplay" component={DietDisplay} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="WorkoutCreation" component={WorkoutCreation} />
         </Stack.Navigator>

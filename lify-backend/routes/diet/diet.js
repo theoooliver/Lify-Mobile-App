@@ -2,7 +2,7 @@
 // link to access the food dashboard (just so I dont lose it) https://spoonacular.com/food-api/console#Dashboard
 const express = require('express');
 const axios = require('axios');
-const admin = require('../../config/firebase');
+const admin = require('../../config/firebase'); // Firebase Admin instance
 const router = express.Router();
 const firestore = admin.firestore(); // This initializes Firestore for use
 
@@ -95,15 +95,22 @@ router.post('/mealLog', async (req, res) => {
 router.get('/mealLog', async (req, res) => {
   try {
     const uid = req.user.uid;
-    // Optionally, you could add filtering by date with query parameters.
-    // For now, we simply return all logs ordered by when they were logged.
-    const snapshot = await firestore
+    const { date } = req.query;
+    let query = firestore
       .collection('users')
       .doc(uid)
       .collection('mealLogs')
-      .orderBy('loggedAt', 'desc')
-      .get();
+      .orderBy('loggedAt', 'desc');
 
+    if (date) {
+      const startOfDay = new Date(`${date}T00:00:00.000Z`);
+      const endOfDay = new Date(`${date}T23:59:59.999Z`);
+      query = query
+        .where('eatenAt', '>=', startOfDay.toISOString())
+        .where('eatenAt', '<=', endOfDay.toISOString());
+    }
+
+    const snapshot = await query.get();
     const mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     res.status(200).json(mealLogs);
   } catch (error) {
