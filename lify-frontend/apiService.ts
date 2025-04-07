@@ -480,10 +480,10 @@ export const updateWorkoutOrder = async (workoutId: string, newPosition: number)
     console.log('Updating workout order:', { workoutId, position: newPosition });
     
     try {
-      // First try the dedicated order endpoint
+      // First try the new dedicated reorder endpoint
       const orderResponse = await axios.put(
-        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/order`,
-        { order: newPosition },
+        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/reorder`,
+        { newPosition },
         {
           headers: {
             'Content-Type': 'application/json',
@@ -492,48 +492,66 @@ export const updateWorkoutOrder = async (workoutId: string, newPosition: number)
         }
       );
       
-      console.log('Order update successful:', orderResponse.data);
+      console.log('Order update successful using reorder endpoint:', orderResponse.data);
       return orderResponse.data;
-    } catch (orderError) {
-      console.log('Order endpoint failed, trying complete approach');
+    } catch (reorderError) {
+      console.log('Reorder endpoint failed, trying order endpoint');
       
-      // If order endpoint fails, use the complete approach
-      // First fetch the current workout to get the name and exercises
-      const workoutResponse = await axios.get(
-        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}`,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+      try {
+        // Then try the order endpoint
+        const orderResponse = await axios.put(
+          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/order`,
+          { order: newPosition },
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        
+        console.log('Order update successful using order endpoint:', orderResponse.data);
+        return orderResponse.data;
+      } catch (orderError) {
+        console.log('Order endpoint failed, falling back to complete approach');
+        
+        // If both fail, fall back to the complete approach
+        const workoutResponse = await axios.get(
+          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}`,
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        
+        const workoutData = workoutResponse.data;
+        const { name, exercises = [] } = workoutData;
+        
+        // Now update with all required fields, including position
+        const response = await axios.put(
+          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/complete`,
+          { 
+            name,
+            exercises,
+            order: newPosition,
+            position: newPosition // Include both for compatibility
           },
-        }
-      );
-      
-      const workoutData = workoutResponse.data;
-      const { name, exercises = [] } = workoutData;
-      
-      // Now update with all required fields plus the new order
-      const response = await axios.put(
-        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/complete`,
-        { 
-          name,
-          exercises,
-          order: newPosition,
-          position: newPosition // Include both for compatibility
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      
-      console.log('Workout complete update response:', response.data);
-      return response.data;
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        
+        console.log('Workout order update using complete update:', response.data);
+        return response.data;
+      }
     }
   } catch (error) {
-    console.error('All order update methods failed:', error);
+    console.error('All workout order update methods failed:', error);
     throw error;
   }
 };
