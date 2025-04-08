@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { auth } from './firebaseConfig'; // Import Firebase auth
+import { Alert } from 'react-native';
 
+const API_URL = 'https://lify-app-production.up.railway.app/api';
 let authToken: string | null = null;
 
 export const setAuthToken = (token: string) => {
@@ -473,86 +475,119 @@ export const getLastCompletedSession = async (workoutId: string) => {
   }
 };
 
+// Keep track of workouts currently being processed
+const workoutsBeingReordered = new Set<string>();
+
 // Improved function for updating workout order
-export const updateWorkoutOrder = async (workoutId: string, newPosition: number) => {
+export const updateWorkoutOrder = async (workoutId: string, newPosition: number, retryCount = 2) => {
+  // If this workout is already being processed, return early
+  if (workoutsBeingReordered.has(workoutId)) {
+    console.log(`Workout ${workoutId} is already being reordered, ignoring request`);
+    return { message: 'Operation already in progress' };
+  }
+
   try {
-    const token = await getAuthToken();
-    console.log('Updating workout order:', { workoutId, position: newPosition });
+    // Mark this workout as being processed
+    workoutsBeingReordered.add(workoutId);
     
+    const user = auth.currentUser;
+    if (!user) {
+      throw new Error('User not authenticated');
+    }
+
+    const idToken = await user.getIdToken();
+    console.log(`Updating workout ${workoutId} order to ${newPosition}`);
+    
+    // First try the /order endpoint (available in your backend)
     try {
-      // First try the new dedicated reorder endpoint
-      const orderResponse = await axios.put(
-        `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/reorder`,
-        { newPosition },
-        {
+      const response = await fetch(`${API_URL}/workouts/${workoutId}/order`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ order: newPosition }) // Use order parameter for the /order endpoint
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log('Order update success:', data);
+      return data;
+    } catch (primaryError) {
+      console.warn('Primary endpoint failed, trying reorder endpoint:', primaryError);
+      
+      // Try the /reorder endpoint next
+      try {
+        const reorderResponse = await fetch(`${API_URL}/workouts/${workoutId}/reorder`, {
+          method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            'Authorization': `Bearer ${idToken}`
           },
+          body: JSON.stringify({ newPosition }) // Use newPosition for the /reorder endpoint
+        });
+
+        if (!reorderResponse.ok) {
+          throw new Error(`Reorder endpoint failed: ${reorderResponse.status}`);
         }
-      );
-      
-      console.log('Order update successful using reorder endpoint:', orderResponse.data);
-      return orderResponse.data;
-    } catch (reorderError) {
-      console.log('Reorder endpoint failed, trying order endpoint');
-      
-      try {
-        // Then try the order endpoint
-        const orderResponse = await axios.put(
-          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/order`,
-          { order: newPosition },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+
+        const reorderData = await reorderResponse.json();
+        console.log('Reorder success:', reorderData);
+        return reorderData;
+      } catch (reorderError) {
+        console.warn('Reorder endpoint failed, trying complete update:', reorderError);
         
-        console.log('Order update successful using order endpoint:', orderResponse.data);
-        return orderResponse.data;
-      } catch (orderError) {
-        console.log('Order endpoint failed, falling back to complete approach');
-        
-        // If both fail, fall back to the complete approach
-        const workoutResponse = await axios.get(
-          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}`,
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-        
-        const workoutData = workoutResponse.data;
-        const { name, exercises = [] } = workoutData;
-        
-        // Now update with all required fields, including position
-        const response = await axios.put(
-          `https://lify-app-production.up.railway.app/api/workouts/${workoutId}/complete`,
-          { 
-            name,
-            exercises,
-            order: newPosition,
-            position: newPosition // Include both for compatibility
+        // Fallback to regular PUT update
+        const completeResponse = await fetch(`${API_URL}/workouts/${workoutId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`
           },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-        
-        console.log('Workout order update using complete update:', response.data);
-        return response.data;
+          body: JSON.stringify({ position: newPosition })
+        });
+
+        if (!completeResponse.ok) {
+          throw new Error(`All update endpoints failed, status: ${completeResponse.status}`);
+        }
+
+        const completeData = await completeResponse.json();
+        console.log('Fallback update success:', completeData);
+        return completeData;
       }
     }
   } catch (error) {
-    console.error('All workout order update methods failed:', error);
-    throw error;
+    console.error('Error updating workout order:', error);
+    
+    // Implement retry logic
+    if (retryCount > 0) {
+      console.log(`Retrying... ${retryCount} attempts left`);
+      // Remove from tracking before retry
+      workoutsBeingReordered.delete(workoutId);
+      return new Promise(resolve => {
+        setTimeout(() => {
+          resolve(updateWorkoutOrder(workoutId, newPosition, retryCount - 1));
+        }, 800); // Increased delay for more stability
+      });
+    }
+    
+    try {
+      console.log('Attempting last-resort update method');
+      const result = await updateWorkoutSimple(workoutId, { position: newPosition, order: newPosition });
+      return result;
+    } catch (finalError) {
+      console.error('All update methods failed:', finalError);
+      throw finalError;
+    }
+  } finally {
+    // Always clean up regardless of outcome
+    setTimeout(() => {
+      workoutsBeingReordered.delete(workoutId);
+      console.log(`Workout ${workoutId} reorder operation completed and unlocked`);
+    }, 1000); // Extra delay before allowing new operations
   }
 };
 

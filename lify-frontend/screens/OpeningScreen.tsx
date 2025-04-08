@@ -17,7 +17,7 @@ function OpeningScreen({ navigation }: { navigation: any }) {
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
-        toValue: 1,
+        toValue: 1.15, // Increased final scale for a bigger logo
         friction: 8,
         tension: 40,
         useNativeDriver: true,
@@ -53,7 +53,6 @@ function OpeningScreen({ navigation }: { navigation: any }) {
           />
           
           <Text style={styles.text}>Lify</Text>
-          <Text style={styles.tagline}>Your Fitness Journey Begins</Text>
         </Animated.View>
       </View>
     </SafeAreaView>
@@ -73,8 +72,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   image: {
-    height: 250,
-    width: 250,
+    height: 280, // Increased from 250
+    width: 280, // Increased from 250
     marginBottom: SPACING.l,
   },
   text: {
@@ -83,12 +82,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontFamily: 'Electrolize-Regular',
     marginBottom: SPACING.m,
-  },
-  tagline: {
-    color: COLORS.text.onPrimary,
-    fontSize: 18,
-    textAlign: "center",
-    opacity: 0.8,
   },
 });
 
