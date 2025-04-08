@@ -497,6 +497,7 @@ router.put('/:workoutId/reorder', async (req, res) => {
       return res.status(400).json({ error: 'newPosition is required and must be a number' });
     }
 
+    const db = getFirestore();
     const workoutRef = db.collection('users').doc(uid).collection('workouts').doc(workoutId);
     
     // Check if workout exists
@@ -505,8 +506,33 @@ router.put('/:workoutId/reorder', async (req, res) => {
       return res.status(404).json({ error: 'Workout not found' });
     }
 
+    // Get current position
+    const currentPosition = workoutDoc.data().position;
+
     // Update the position
     await workoutRef.update({ position: newPosition });
+    
+    // The crucial part - shift other workouts with the same position
+    if (currentPosition !== newPosition) {
+      // Find any workouts with the exact same position
+      const duplicatePositionsSnapshot = await db
+        .collection('users')
+        .doc(uid)
+        .collection('workouts')
+        .where('position', '==', newPosition)
+        .where('__name__', '!=', workoutId) // Exclude the one we just updated
+        .get();
+      
+      if (!duplicatePositionsSnapshot.empty) {
+        // We have duplicates! Shift them slightly to maintain uniqueness
+        const batch = db.batch();
+        duplicatePositionsSnapshot.docs.forEach((doc, index) => {
+          // Add a small increment to create uniqueness
+          batch.update(doc.ref, { position: newPosition + 0.1 + (index * 0.1) });
+        });
+        await batch.commit();
+      }
+    }
     
     res.status(200).json({ 
       message: 'Workout position updated successfully',
