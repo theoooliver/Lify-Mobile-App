@@ -18,6 +18,8 @@ interface Exercise {
   sets: number;
   reps: number;
   weight?: number;
+  timerEnabled?: boolean;
+  restTimer?: number;
 }
 
 interface LastSessionData {
@@ -182,6 +184,55 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
     );
   };
 
+  const renderExerciseItem = ({ item }: { item: Exercise }) => {
+    const lastExerciseData = getLastSessionExerciseData(item.id);
+    
+    return (
+      <View style={styles.exerciseItem}>
+        <Text style={styles.exerciseText}>{item.name}</Text>
+        
+        <View style={styles.columnTitles}>
+          <Text style={styles.columnTitleText}>Set</Text>
+          <Text style={styles.columnTitleText}>Weight</Text>
+          <Text style={styles.columnTitleText}>Reps</Text>
+        </View>
+        
+        {Array.from({ length: item.sets }).map((_, index) => {
+          const prevSetData = lastExerciseData && lastExerciseData.sets[index];
+          
+          return (
+            <View key={index} style={styles.setRow}>
+              <Text style={styles.setColumn}>{`${index + 1}`}</Text>
+              
+              <View style={styles.valueColumn}>
+                <Text style={styles.setColumn}>
+                  {item.weight || (prevSetData ? prevSetData.weight : '--')}
+                  {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.weight})</Text>}
+                </Text>
+              </View>
+              
+              <View style={styles.valueColumn}>
+                <Text style={styles.setColumn}>
+                  {item.reps || (prevSetData ? prevSetData.reps : '--')}
+                  {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.reps})</Text>}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+        
+        {item.timerEnabled && item.restTimer && (
+          <View style={styles.restTimerInfo}>
+            <MaterialCommunityIcons name="timer-outline" size={16} color={COLORS.text.secondary} />
+            <Text style={styles.restTimerText}>
+              Rest time: {item.restTimer} seconds between sets
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -296,45 +347,7 @@ const WorkoutDetail = ({ route, navigation }: { route: any, navigation: any }) =
             <FlatList
               data={workout.exercises}
               keyExtractor={(item) => item.id || item.name}
-              renderItem={({ item }) => {
-                const lastExerciseData = getLastSessionExerciseData(item.id);
-                
-                return (
-                  <View style={styles.exerciseItem}>
-                    <Text style={styles.exerciseText}>{item.name}</Text>
-                    
-                    <View style={styles.columnTitles}>
-                      <Text style={styles.columnTitleText}>Set</Text>
-                      <Text style={styles.columnTitleText}>Weight</Text>
-                      <Text style={styles.columnTitleText}>Reps</Text>
-                    </View>
-                    
-                    {Array.from({ length: item.sets }).map((_, index) => {
-                      const prevSetData = lastExerciseData && lastExerciseData.sets[index];
-                      
-                      return (
-                        <View key={index} style={styles.setRow}>
-                          <Text style={styles.setColumn}>{`${index + 1}`}</Text>
-                          
-                          <View style={styles.valueColumn}>
-                            <Text style={styles.setColumn}>
-                              {item.weight || (prevSetData ? prevSetData.weight : '--')}
-                              {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.weight})</Text>}
-                            </Text>
-                          </View>
-                          
-                          <View style={styles.valueColumn}>
-                            <Text style={styles.setColumn}>
-                              {item.reps || (prevSetData ? prevSetData.reps : '--')}
-                              {prevSetData && <Text style={styles.lastSessionValue}> (Last: {prevSetData.reps})</Text>}
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                );
-              }}
+              renderItem={renderExerciseItem}
               contentContainerStyle={styles.flatListContent}
             />
           ) : (
@@ -546,6 +559,20 @@ const styles = StyleSheet.create({
   addExercisesButtonText: {
     ...TYPOGRAPHY.button,
     color: COLORS.text.onPrimary,
+  },
+  restTimerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: SPACING.m,
+    paddingTop: SPACING.s,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  restTimerText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.secondary,
+    marginLeft: SPACING.xs,
+    fontStyle: 'italic',
   },
 });
 

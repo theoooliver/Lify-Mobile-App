@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StyleSheet, ActivityIndicator } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StyleSheet, ActivityIndicator, Switch } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { getExercises, createWorkout } from '../../apiService';
@@ -15,6 +15,8 @@ interface SelectedExercise {
   name: string;
   sets: string; // User-defined sets
   reps: string; // User-defined reps
+  restTimer: string; // Rest time in seconds
+  timerEnabled: boolean; // Whether timer is enabled
 }
 
 const WorkoutCreation = ({ navigation }: { navigation: any }) => {
@@ -49,6 +51,8 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
         name: exercise.name,
         sets: Number(exercise.sets),
         reps: Number(exercise.reps),
+        restTimer: Number(exercise.restTimer),
+        timerEnabled: exercise.timerEnabled,
       }));
 
       await createWorkout({
@@ -71,15 +75,30 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
     } else {
       setSelectedExercises((prev) => [
         ...prev,
-        { id: exercise.id, name: exercise.name, sets: '', reps: '' },
+        { 
+          id: exercise.id, 
+          name: exercise.name, 
+          sets: '', 
+          reps: '',
+          restTimer: '60', // Default rest time is 60 seconds
+          timerEnabled: true // Default timer is enabled
+        },
       ]);
     }
   };
 
-  const handleSetRepsAndSets = (id: string, field: 'sets' | 'reps', value: string) => {
+  const handleSetField = (id: string, field: 'sets' | 'reps' | 'restTimer', value: string) => {
     setSelectedExercises((prev) =>
       prev.map((exercise) =>
         exercise.id === id ? { ...exercise, [field]: value } : exercise
+      )
+    );
+  };
+
+  const handleToggleTimer = (id: string, enabled: boolean) => {
+    setSelectedExercises((prev) =>
+      prev.map((exercise) =>
+        exercise.id === id ? { ...exercise, timerEnabled: enabled } : exercise
       )
     );
   };
@@ -163,7 +182,7 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
                     <TextInput
                       style={styles.exerciseInput}
                       value={exercise.sets}
-                      onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'sets', value)}
+                      onChangeText={(value) => handleSetField(exercise.id, 'sets', value)}
                       placeholder="Sets"
                       placeholderTextColor={COLORS.text.tertiary}
                       keyboardType="numeric"
@@ -175,12 +194,39 @@ const WorkoutCreation = ({ navigation }: { navigation: any }) => {
                     <TextInput
                       style={styles.exerciseInput}
                       value={exercise.reps}
-                      onChangeText={(value) => handleSetRepsAndSets(exercise.id, 'reps', value)}
+                      onChangeText={(value) => handleSetField(exercise.id, 'reps', value)}
                       placeholder="Reps"
                       placeholderTextColor={COLORS.text.tertiary}
                       keyboardType="numeric"
                     />
                   </View>
+                </View>
+                
+                <View style={styles.restTimerSection}>
+                  <View style={styles.timerToggleContainer}>
+                    <Text style={styles.inputLabel}>Rest Timer</Text>
+                    <Switch
+                      value={exercise.timerEnabled}
+                      onValueChange={(enabled) => handleToggleTimer(exercise.id, enabled)}
+                      trackColor={{ false: COLORS.border, true: COLORS.primary }}
+                      thumbColor={exercise.timerEnabled ? COLORS.success : COLORS.text.tertiary}
+                    />
+                  </View>
+                  
+                  {exercise.timerEnabled && (
+                    <View style={styles.timerInputContainer}>
+                      <TextInput
+                        style={styles.timerInput}
+                        value={exercise.restTimer}
+                        onChangeText={(value) => handleSetField(exercise.id, 'restTimer', value)}
+                        placeholder="60"
+                        placeholderTextColor={COLORS.text.tertiary}
+                        keyboardType="numeric"
+                        maxLength={3}
+                      />
+                      <Text style={styles.secondsLabel}>seconds</Text>
+                    </View>
+                  )}
                 </View>
               </View>
             ))}
@@ -327,6 +373,33 @@ const styles = StyleSheet.create({
   exerciseInput: {
     ...COMPONENTS.input,
     height: 45,
+  },
+  restTimerSection: {
+    marginTop: SPACING.m,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: SPACING.m,
+  },
+  timerToggleContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.s,
+  },
+  timerInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  timerInput: {
+    ...COMPONENTS.input,
+    width: 80,
+    height: 40,
+    textAlign: 'center',
+  },
+  secondsLabel: {
+    ...TYPOGRAPHY.body2,
+    marginLeft: SPACING.s,
+    color: COLORS.text.secondary,
   },
   createButton: {
     ...COMPONENTS.primaryButton,
