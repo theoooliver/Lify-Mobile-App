@@ -229,16 +229,19 @@ const WorkoutEdit = ({ route, navigation }: WorkoutEditProps) => {
     
     try {
       // Create properly formatted exercises for saving
-      const formattedExercises = exercises.map(exercise => {
+      const formattedExercises = exercises.map((exercise, index) => {
         // Include all essential fields for each exercise
         return {
           id: exercise.id,
           name: exercise.name,
+          // Store original sets array detail
+          setsDetail: exercise.sets,
+          // These fields are expected by the backend
           sets: exercise.sets.length,
           reps: Math.round(exercise.sets.reduce((sum, set) => sum + (set.reps || 0), 0) / exercise.sets.length) || 0,
           weight: Math.round(exercise.sets.reduce((sum, set) => sum + (set.weight || 0), 0) / exercise.sets.length) || 0,
-          // Keep position if it exists
-          position: exercise.position,
+          // Keep position if it exists or create a new one based on index
+          position: exercise.position || (index + 1) * 10,
           // Include any other fields that might be needed
         };
       });
@@ -258,7 +261,7 @@ const WorkoutEdit = ({ route, navigation }: WorkoutEditProps) => {
         // Add a delay to ensure backend processing completes
         setTimeout(() => {
           navigation.goBack();
-        }, 300);
+        }, 500); // Increased delay to ensure state updates
       } else {
         Alert.alert('Error', 'Failed to save workout changes. Please try again.');
       }
