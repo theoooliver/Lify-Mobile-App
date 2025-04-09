@@ -96,25 +96,83 @@ router.get('/mealLog', async (req, res) => {
   try {
     const uid = req.user.uid;
     const { date } = req.query;
+    
+    console.log(`Fetching meal logs for user ${uid}${date ? ` for date ${date}` : ''}`);
+    
+    // Use a simple query with no complex filters to avoid index errors
     let query = firestore
       .collection('users')
       .doc(uid)
-      .collection('mealLogs')
-      .orderBy('loggedAt', 'desc');
-
-    if (date) {
-      const startOfDay = new Date(`${date}T00:00:00.000Z`);
-      const endOfDay = new Date(`${date}T23:59:59.999Z`);
-      query = query
-        .where('eatenAt', '>=', startOfDay.toISOString())
-        .where('eatenAt', '<=', endOfDay.toISOString());
-    }
-
+      .collection('mealLogs');
+    
+    // Only apply simple ordering, no date filtering in the query
     const snapshot = await query.get();
-    const mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    
+    // Get all logs
+    let mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    console.log(`Retrieved ${mealLogs.length} total meal logs`);
+    
+    // If date is provided, filter in memory
+    if (date) {
+      console.log(`Filtering by date: ${date}`);
+      
+      const startDate = new Date(date);
+      startDate.setHours(0, 0, 0, 0);
+      
+      const endDate = new Date(date);
+      endDate.setHours(23, 59, 59, 999);
+      
+      console.log(`Date range: ${startDate.toISOString()} to ${endDate.toISOString()}`);
+      
+      mealLogs = mealLogs.filter(log => {
+        if (!log.eatenAt) {
+          console.log(`Log ${log.id} has no eatenAt date`);
+          return false;
+        }
+        
+        try {
+          const logDate = new Date(log.eatenAt);
+          const isSameDate = logDate.toISOString().split('T')[0] === date;
+          
+          if (isSameDate) {
+            console.log(`Log ${log.id} matches date ${date}`);
+          }
+          
+          return isSameDate;
+        } catch (e) {
+          console.log(`Error parsing date ${log.eatenAt} for log ${log.id}:`, e);
+          return false;
+        }
+      });
+      
+      console.log(`Found ${mealLogs.length} logs for date ${date}`);
+    }
+    
     res.status(200).json(mealLogs);
   } catch (error) {
     console.error('Error fetching meal logs:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ADD NEW ENDPOINT: Get all meal logs without any filtering
+router.get('/mealLog/all', async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    
+    // Simple query with no complex filters that might require special indexes
+    const snapshot = await firestore
+      .collection('users')
+      .doc(uid)
+      .collection('mealLogs')
+      .get();
+    
+    const mealLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    console.log(`Returning ${mealLogs.length} meal logs for user ${uid}`);
+    
+    res.status(200).json(mealLogs);
+  } catch (error) {
+    console.error('Error fetching all meal logs:', error);
     res.status(500).json({ error: error.message });
   }
 });

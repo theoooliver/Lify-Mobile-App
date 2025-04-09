@@ -175,6 +175,8 @@ class RoutineHandler {
       sets?: number;
       reps?: number;
       weight?: number;
+      position?: number;
+      setsDetail?: Array<{ reps: number; weight: number }>;
     }>;
   }) => {
     try {
@@ -185,10 +187,33 @@ class RoutineHandler {
         return false;
       }
       
-      console.log('Saving updated workout:', JSON.stringify(updatedWorkout, null, 2));
+      // Log the workout data being sent
+      console.log('Sending workout update:', JSON.stringify({
+        workoutId,
+        name: updatedWorkout.name,
+        exerciseCount: updatedWorkout.exercises.length
+      }, null, 2));
       
-      // Call API to update the workout - use updateWorkoutSimple instead of updateWorkout
-      const result = await updateWorkoutSimple(workoutId, updatedWorkout);
+      // Call API to update the workout - use the complete update endpoint
+      const baseUrl = 'https://lify-app-production.up.railway.app';
+      const url = `${baseUrl}/api/workouts/${workoutId}/complete`;
+      
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth.currentUser?.getIdToken()}`,
+        },
+        body: JSON.stringify(updatedWorkout)
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Error response from server:', errorText);
+        throw new Error(`Failed to update workout: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
       console.log('Update workout result:', JSON.stringify(result, null, 2));
       
       if (!result) {
@@ -196,34 +221,43 @@ class RoutineHandler {
       }
       
       // Update local state after successful update
-      this.setWorkouts(prevWorkouts => 
-        prevWorkouts.map(workout => 
+      this.setWorkouts(prevWorkouts => {
+        // Find and update the specific workout
+        const updatedWorkouts = prevWorkouts.map(workout => 
           workout.id === workoutId ? { 
             ...workout, 
             name: result.name || updatedWorkout.name,
+            // Copy other properties that might have changed
             exercises: result.exercises || updatedWorkout.exercises,
             exercisePreview: result.exercisePreview || []
           } : workout
-        )
-      );
-      
-      // Update exercise previews using the result from API or the original data
-      const exerciseNames = ((result.exercisePreview || [])
-        .map((exercise: any) => exercise.name)
-        .join(', '));
-      
-      const preview = exerciseNames.length > 50
-        ? `${exerciseNames.slice(0, 47)}...`
-        : exerciseNames || 'No exercises available';
+        );
         
-      this.setExercisePreviews(prev => ({
-        ...prev,
-        [workoutId]: preview
-      }));
+        console.log(`Updated ${workoutId} in local state`);
+        return updatedWorkouts;
+      });
+      
+      // Update exercise previews using the result from API
+      if (result.exercisePreview && Array.isArray(result.exercisePreview)) {
+        const exerciseNames = result.exercisePreview
+          .map((exercise: any) => exercise.name)
+          .join(', ');
+        
+        const preview = exerciseNames.length > 50
+          ? `${exerciseNames.slice(0, 47)}...`
+          : exerciseNames || 'No exercises available';
+          
+        console.log(`Setting preview for ${workoutId}: ${preview}`);
+        
+        this.setExercisePreviews(prev => ({
+          ...prev,
+          [workoutId]: preview
+        }));
+      }
       
       return true;
     } catch (error) {
-      console.error('Error updating workout:', error);
+      console.error('Error updating workout:', error instanceof Error ? error.message : error);
       Alert.alert('Error', 'Failed to save workout changes. Please try again.');
       return false;
     }
