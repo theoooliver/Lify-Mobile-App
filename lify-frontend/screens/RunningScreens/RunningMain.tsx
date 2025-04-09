@@ -40,7 +40,7 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={styles.button} 
+            style={styles.secondaryButton} 
             onPress={() => navigation.navigate('GoalRunScreen')}
           >
             <Icon name="route" size={22} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
@@ -177,6 +177,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: SPACING.l,
+  },
+  button: {
+    ...COMPONENTS.primaryButton,
+    height: 54,
+    marginBottom: SPACING.m,
   },
   secondaryButton: {
     ...COMPONENTS.primaryButton,
