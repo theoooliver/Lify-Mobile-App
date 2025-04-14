@@ -40,7 +40,8 @@ const RunningMain = ({ navigation }: { navigation: any }) => {
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={styles.button} 
+            style={styles.secondaryButton}
+            activeOpacity={0.8} 
             onPress={() => navigation.navigate('GoalRunScreen')}
           >
             <Icon name="route" size={22} color={COLORS.text.onPrimary} style={styles.buttonIcon} />
