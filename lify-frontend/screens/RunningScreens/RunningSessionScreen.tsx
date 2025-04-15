@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, AppState } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, AppState, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import MapView, { Polyline, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { auth } from '../../firebaseConfig';
 import axios from 'axios';
 import Icon from 'react-native-vector-icons/FontAwesome5';
+import * as TaskManager from 'expo-task-manager';
 
 import { StackNavigationProp } from '@react-navigation/stack';
 import { ParamListBase } from '@react-navigation/native';
@@ -19,6 +20,22 @@ type RunningSessionScreenProps = {
     }
   }
 };
+
+const LOCATION_TASK_NAME = 'background-location-tracking';
+TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }: { 
+  data?: { locations: Location.LocationObject[] }, 
+  error?: any 
+}) => {
+  if (error) {
+    console.error('Error in background location task:', error);
+    return Promise.resolve();
+  }
+  if (data && data.locations) {
+    const { locations } = data;
+    console.log('Background location:', locations);
+  }
+  return Promise.resolve();
+});
 
 const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) => {
   // Session state
@@ -105,12 +122,33 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
   // Start tracking location
   const startLocationTracking = async () => {
     try {
-      // Start getting location updates
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setErrorMsg('Permission to access location was denied');
+        Alert.alert('Permission Denied', 'Location permission is required for tracking your run.');
+        return;
+      }
+      
+      // Request background permission on iOS
+      if (Platform.OS === 'ios') {
+        let { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
+        if (bgStatus !== 'granted') {
+          Alert.alert(
+            'Background Permission Denied',
+            'For the best experience, please enable "Always" location permission in Settings.'
+          );
+          // Continue anyway - we can still track in foreground
+        }
+      }
+      
+      // Start location tracking with platform-specific settings
       locationSubscription.current = await Location.watchPositionAsync(
         {
-          accuracy: Location.Accuracy.BestForNavigation,
-          distanceInterval: 5, // minimum distance (in meters) between updates
-          timeInterval: 1000, // minimum time (in milliseconds) between updates
+          accuracy: Platform.OS === 'ios' 
+            ? Location.Accuracy.BestForNavigation 
+            : Location.Accuracy.High,
+          distanceInterval: Platform.OS === 'ios' ? 5 : 5,
+          timeInterval: Platform.OS === 'ios' ? 1000 : 1000,
         },
         (newLocation) => {
           const { latitude, longitude } = newLocation.coords;
@@ -322,7 +360,7 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
           <MapView
             ref={mapRef}
             style={styles.map}
-            provider={PROVIDER_GOOGLE}
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} // Use Apple Maps on iOS
             initialRegion={{
               latitude: location.latitude,
               longitude: location.longitude,
@@ -355,7 +393,10 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
       </View>
       
       {/* GPS Indicator */}
-      <View style={styles.gpsIndicator}>
+      <View style={[
+        styles.gpsIndicator,
+        {backgroundColor: gpsAccuracy && gpsAccuracy > 30 ? '#ffebee' : '#f5f5f5'}
+      ]}>
         <Text style={styles.gpsText}>
           GPS: {gpsAccuracy 
             ? gpsAccuracy < 10 ? '🟢 Excellent' 
@@ -364,6 +405,11 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
             : '🔴 Poor'
             : '⚪ Unknown'}
         </Text>
+        {gpsAccuracy && gpsAccuracy > 30 && (
+          <Text style={styles.gpsWarning}>
+            Poor GPS signal may affect tracking accuracy
+          </Text>
+        )}
       </View>
       
       {/* Stats Panel */}
@@ -484,6 +530,11 @@ const styles = StyleSheet.create({
   gpsText: {
     fontSize: 16,
     color: '#333',
+  },
+  gpsWarning: {
+    fontSize: 12,
+    color: '#d32f2f',
+    marginTop: 5,
   },
   statsContainer: {
     flex: 1,

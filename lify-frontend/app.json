@@ -14,7 +14,12 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.lify-app"
+      "bundleIdentifier": "com.anonymous.lify-app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "This app uses your location to track runs.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app tracks your runs in the background.",
+        "UIBackgroundModes": ["location", "fetch"]
+      }
     },
     "android": {
       "adaptiveIcon": {

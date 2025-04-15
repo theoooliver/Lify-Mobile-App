@@ -6,7 +6,8 @@ import {
   TouchableOpacity, 
   Alert, 
   TextInput,
-  ActivityIndicator
+  ActivityIndicator,
+  Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -172,14 +173,15 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
           <MapView
             ref={mapRef}
             style={styles.map}
-            provider={PROVIDER_GOOGLE}
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} // Use Apple Maps on iOS
             initialRegion={{
               latitude: location.latitude,
               longitude: location.longitude,
-              latitudeDelta: 0.01,
-              longitudeDelta: 0.01,
+              latitudeDelta: 0.005,
+              longitudeDelta: 0.005,
             }}
             showsUserLocation
+            followsUserLocation
           >
             {route.length > 0 && (
               <>
