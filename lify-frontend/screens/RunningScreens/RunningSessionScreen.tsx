@@ -7,6 +7,7 @@ import { auth } from '../../firebaseConfig';
 import axios from 'axios';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import * as TaskManager from 'expo-task-manager';
+import Constants from 'expo-constants';
 
 import { StackNavigationProp } from '@react-navigation/stack';
 import { ParamListBase } from '@react-navigation/native';
@@ -37,6 +38,18 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }: {
   return Promise.resolve();
 });
 
+async function requestLocationPermissions() {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status === 'granted') {
+    const backgroundStatus = await Location.requestBackgroundPermissionsAsync();
+    if (backgroundStatus.status !== 'granted') {
+      Alert.alert('Background location access is needed for tracking runs');
+    }
+  } else {
+    Alert.alert('Location permission denied');
+  }
+}
+
 const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) => {
   // Session state
   const [isActive, setIsActive] = useState(false);
@@ -65,26 +78,40 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
   const plannedRoute = route?.params?.plannedRoute;
   const goalDistance = route?.params?.goalDistance;
 
+  // Show a warning about Expo Go limitations
+  useEffect(() => {
+    if (Constants.appOwnership === 'expo') {
+      Alert.alert(
+        'Limited Location Tracking',
+        'Background location tracking is limited in Expo Go. For full functionality, please use a development build.',
+        [{ text: 'OK' }]
+      );
+    }
+  }, []);
+
   // Request permissions when component mounts
   useEffect(() => {
     (async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setErrorMsg('Permission to access location was denied');
-        Alert.alert('Permission Denied', 'Location permission is required for tracking your run.');
-        return;
+      await requestLocationPermissions();
+      
+      // Start tracking location if permission is granted
+      startLocationTracking();
+    })();
+
+    // Clean up when component unmounts
+    return () => {
+      if (locationSubscription.current) {
+        locationSubscription.current.remove();
       }
       
-      let initialLocation = await Location.getCurrentPositionAsync({});
-      setLocation(initialLocation.coords);
-    })();
-    
-    // Clean up on unmount
-    return () => {
-      stopLocationTracking();
-      if (timerInterval.current !== null) {
-        clearInterval(timerInterval.current);
-      }
+      // Make sure to unregister the background task if necessary
+      Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME).then(
+        hasStarted => {
+          if (hasStarted) {
+            Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
+          }
+        }
+      );
     };
   }, []);
 
@@ -119,91 +146,62 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
     }
   }, [plannedRoute]);
 
-  // Start tracking location
+  useEffect(() => {
+    // Check permissions periodically instead of using the listener
+    const permissionCheckInterval = setInterval(async () => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Location Permission Required',
+          'Please enable location services to track your run'
+        );
+      }
+    }, 30000); // Check every 30 seconds
+    
+    return () => {
+      clearInterval(permissionCheckInterval);
+    };
+  }, []);
+
+  // Function to start tracking location
   const startLocationTracking = async () => {
     try {
-      let { status } = await Location.requestForegroundPermissionsAsync();
+      const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') {
         setErrorMsg('Permission to access location was denied');
-        Alert.alert('Permission Denied', 'Location permission is required for tracking your run.');
+        Alert.alert(
+          'Location Permission Required',
+          'Please enable location services to track your run'
+        );
         return;
       }
-      
-      // Request background permission on iOS
-      if (Platform.OS === 'ios') {
-        let { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
-        if (bgStatus !== 'granted') {
-          Alert.alert(
-            'Background Permission Denied',
-            'For the best experience, please enable "Always" location permission in Settings.'
-          );
-          // Continue anyway - we can still track in foreground
-        }
-      }
-      
-      // Start location tracking with platform-specific settings
+
+      // Start foreground updates with error handling
       locationSubscription.current = await Location.watchPositionAsync(
         {
-          accuracy: Platform.OS === 'ios' 
-            ? Location.Accuracy.BestForNavigation 
-            : Location.Accuracy.High,
-          distanceInterval: Platform.OS === 'ios' ? 5 : 5,
-          timeInterval: Platform.OS === 'ios' ? 1000 : 1000,
+          accuracy: Location.Accuracy.BestForNavigation,
+          distanceInterval: 5, // Update every 5 meters
+          timeInterval: 1000   // Update every 1 second
         },
-        (newLocation) => {
-          const { latitude, longitude } = newLocation.coords;
-          
-          // Update current location
+        newLocation => {
+          console.log('New location:', newLocation);
           setLocation(newLocation.coords);
-          
-          // Update GPS accuracy
           setGpsAccuracy(newLocation.coords.accuracy);
           
-          // Update route path with new coordinates
-          setRouteCoordinates(prevCoordinates => {
-            // If this is a new session or the first point, just add it
-            if (prevCoordinates.length === 0) {
-              return [{ latitude, longitude }];
-            }
-            
-            // Add the new coordinate to the path
-            const newCoordinates = [...prevCoordinates, { latitude, longitude }];
-            
-            // Calculate new distance
-            if (!isPaused) {
-              const lastCoord = prevCoordinates[prevCoordinates.length - 1];
-              const newDistance = calculateDistance(
-                lastCoord.latitude,
-                lastCoord.longitude,
-                latitude,
-                longitude
-              );
-              setDistance(prevDistance => prevDistance + newDistance);
-              
-              // Calculate current speed (m/s)
-              setCurrentSpeed(newLocation.coords.speed ?? 0);
-              
-              // Estimate calories burned using improved calculation
-              setCalories(calculateCalories(distance, seconds));
-            }
-            
-            return newCoordinates;
-          });
+          // Add to route coordinates for drawing on map
+          const newCoords = {
+            latitude: newLocation.coords.latitude,
+            longitude: newLocation.coords.longitude
+          };
+          setRouteCoordinates(prev => [...prev, newCoords]);
           
-          // Center map on user location
-          if (mapRef.current) {
-            mapRef.current.animateToRegion({
-              latitude,
-              longitude,
-              latitudeDelta: 0.005,
-              longitudeDelta: 0.005,
-            }, 500);
-          }
+          // Update distance calculation
+          updateDistance(newCoords);
         }
       );
-    } catch (err) {
-      console.error("Error tracking location:", err);
-      Alert.alert("Error", "Failed to track location");
+    } catch (error) {
+      console.error('Error starting location tracking:', error);
+      setErrorMsg('Failed to start location tracking');
     }
   };
 
@@ -215,22 +213,37 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
     }
   };
 
-  // Calculate distance between two coordinates in kilometers
+  // Calculate distance between two coordinates using the Haversine formula
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Radius of the earth in km
-    const dLat = deg2rad(lat2 - lat1);
-    const dLon = deg2rad(lon2 - lon1);
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2); 
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
-    const distance = R * c; // Distance in km
-    return distance;
+    const R = 6371e3; // Earth's radius in meters
+    const φ1 = (lat1 * Math.PI) / 180;
+    const φ2 = (lat2 * Math.PI) / 180;
+    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+             Math.cos(φ1) * Math.cos(φ2) *
+             Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c; // Distance in meters
   };
-  
-  const deg2rad = (deg: number) => {
-    return deg * (Math.PI/180);
+
+  // Update total distance when new coordinates are added
+  const updateDistance = (newCoords: {latitude: number, longitude: number}) => {
+    if (routeCoordinates.length > 0) {
+      const lastCoord = routeCoordinates[routeCoordinates.length - 1];
+      const segmentDistance = calculateDistance(
+        lastCoord.latitude, 
+        lastCoord.longitude, 
+        newCoords.latitude, 
+        newCoords.longitude
+      );
+      
+      // Only count movement over 3 meters to filter GPS jitter
+      if (segmentDistance > 3) {
+        setDistance(prevDistance => prevDistance + segmentDistance / 1000); // Convert to km
+      }
+    }
   };
 
   // calorieCalc formula
@@ -360,7 +373,7 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
           <MapView
             ref={mapRef}
             style={styles.map}
-            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} // Use Apple Maps on iOS
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
             initialRegion={{
               latitude: location.latitude,
               longitude: location.longitude,

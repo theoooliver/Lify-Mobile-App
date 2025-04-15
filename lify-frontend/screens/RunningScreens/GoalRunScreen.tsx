@@ -22,6 +22,18 @@ type GoalRunScreenProps = {
   navigation: StackNavigationProp<ParamListBase>;
 };
 
+async function requestLocationPermissions() {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status === 'granted') {
+    const backgroundStatus = await Location.requestBackgroundPermissionsAsync();
+    if (backgroundStatus.status !== 'granted') {
+      Alert.alert('Background location access is needed for tracking runs');
+    }
+  } else {
+    Alert.alert('Location permission denied');
+  }
+}
+
 const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
   const [goalDistance, setGoalDistance] = useState<string>('3');
   const [location, setLocation] = useState<Location.LocationObjectCoords | null>(null);
@@ -36,18 +48,77 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
 
   // Get current location when component mounts
   useEffect(() => {
-    const getLocation = async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Allow location access to use this feature.');
-        return;
-      }
-      
-      let currentLocation = await Location.getCurrentPositionAsync({});
-      setLocation(currentLocation.coords);
-    };
+    let isMounted = true;
     
-    getLocation();
+    (async () => {
+      await requestLocationPermissions();
+      
+      try {
+        // Use high accuracy and longer timeout for initial position
+        let initialLocation = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Highest,
+          timeInterval: 5000
+        });
+        
+        console.log('Initial location:', initialLocation);
+        
+        // Only update state if component is still mounted
+        if (isMounted) {
+          setLocation(initialLocation.coords);
+          
+          // Center map on location
+          if (mapRef.current) {
+            mapRef.current.animateToRegion({
+              latitude: initialLocation.coords.latitude,
+              longitude: initialLocation.coords.longitude,
+              latitudeDelta: 0.005,
+              longitudeDelta: 0.005,
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Error getting initial position:', err);
+        if (isMounted) {
+          Alert.alert('Location Error', 'Unable to get your current location. Please ensure location services are enabled.');
+        }
+      }
+    })();
+    
+    // Cleanup function
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+      // Check location permissions when component mounts
+      (async () => {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert(
+            'Location Permission Required',
+            'Please enable location services to use the map'
+          );
+        }
+      })();
+  }, []);
+
+  
+  useEffect(() => {
+    // Check permissions periodically
+    const permissionCheckInterval = setInterval(async () => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Location Permission Required',
+          'Please enable location services to use the map'
+        );
+      }
+    }, 60000); // Check every minute
+    
+    return () => {
+      clearInterval(permissionCheckInterval);
+    };
   }, []);
 
   // Generate a route based on goal distance
@@ -110,9 +181,25 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
         });
       }
       
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error generating route:', error);
-      Alert.alert('Error', 'Failed to generate a route');
+      
+      // More specific error handling
+      if (error.response) {
+        // Server responded with an error
+        console.log('Server error:', error.response.data);
+        if (error.response.status === 401) {
+          Alert.alert('Session Expired', 'Please sign in again to continue');
+        } else {
+          Alert.alert('Server Error', 'There was a problem generating your route. Please try again later.');
+        }
+      } else if (error.request) {
+        // Request was made but no response
+        Alert.alert('Network Error', 'Unable to connect to the server. Please check your internet connection.');
+      } else {
+        // Other errors
+        Alert.alert('Error', 'Failed to generate a route. Please try again.');
+      }
     } finally {
       setIsGeneratingRoute(false);
     }
@@ -173,12 +260,18 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
           <MapView
             ref={mapRef}
             style={styles.map}
-            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} // Use Apple Maps on iOS
-            initialRegion={{
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+            initialRegion={location ? {
               latitude: location.latitude,
               longitude: location.longitude,
               latitudeDelta: 0.005,
               longitudeDelta: 0.005,
+            } : {
+              // Default region as fallback
+              latitude: 37.7749,
+              longitude: -122.4194,
+              latitudeDelta: 0.0922,
+              longitudeDelta: 0.0421,
             }}
             showsUserLocation
             followsUserLocation

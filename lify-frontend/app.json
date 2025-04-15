@@ -16,8 +16,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.lify-app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "This app uses your location to track runs.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app tracks your runs in the background.",
+        "NSLocationWhenInUseUsageDescription": "This app uses your location to track your runs and fitness activities.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app tracks your location during runs, including in the background.",
         "UIBackgroundModes": ["location", "fetch"]
       }
     },
@@ -27,7 +27,14 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.lify.android",
-      "googleServicesFile": "./android/app/google-services.json"
+      "googleServicesFile": "./android/app/google-services.json",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
