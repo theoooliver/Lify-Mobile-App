@@ -24,7 +24,7 @@ const DietCalorieCalculator = ({ navigation }: { navigation: any }) => {
       // Formula for BMR calculation is in metric -Roderick 
     let result = 0;
     if (gender === "male") {
-      result = 88.386 + (13.397 * weightNum) + (4.799 * heightNum) - (5.677 * ageNum);
+      result = 88.362 + (13.397 * weightNum) + (4.799 * heightNum) - (5.677 * ageNum);
     } else if (gender === "female") {
       result = 447.593 + (9.247 * weightNum) + (3.098 * heightNum) - (4.330 * ageNum);
     }
