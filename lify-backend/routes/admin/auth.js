@@ -10,7 +10,7 @@ const verifyToken = require('../../middleware/verifyToken');
 // POST /register - Register a new user
 router.post('/register', async (req, res) => {
   try {
-    const { email, password, displayName, username, dateOfBirth, weight, height, activityLevel } = req.body;
+    const { email, password, displayName, username, dateOfBirth, weight, height, activityLevel, gender } = req.body;
 
     // Username validation
     if (!username) {
@@ -42,6 +42,7 @@ router.post('/register', async (req, res) => {
       dateOfBirth,
       height: height || null,
       weight: weight || null,
+      gender: gender || null, 
       activityLevel: activityLevel || 1.4,
       createdAt: new Date().toISOString(),
     });
@@ -61,10 +62,10 @@ router.post('/register', async (req, res) => {
 router.put('/profile', verifyToken, async (req, res) => {
   try {
     const uid = req.user.uid;
-    const { displayName, username, password, weight, height, activityLevel } = req.body;
+    const { displayName, username, password, weight, height, activityLevel, gender } = req.body;
 
     // Check if any update fields are provided
-    if (!displayName && !username && !password && !weight && !height && activityLevel === undefined) {
+    if (!displayName && !username && !password && !weight && !height && activityLevel === undefined && gender === undefined) {
       return res.status(400).json({ 
         error: 'No update fields provided. Please include at least one field to update.' 
       });
@@ -109,6 +110,7 @@ router.put('/profile', verifyToken, async (req, res) => {
     }
     if (weight !== undefined) firestoreUpdateData.weight = parseFloat(weight);
     if (height !== undefined) firestoreUpdateData.height = parseFloat(height);
+    if (gender !== undefined) firestoreUpdateData.gender = gender;
     
     // Validate activity level
     if (activityLevel !== undefined) {

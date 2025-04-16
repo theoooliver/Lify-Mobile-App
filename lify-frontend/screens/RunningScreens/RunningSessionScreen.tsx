@@ -184,25 +184,56 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
           timeInterval: 1000   // Update every 1 second
         },
         newLocation => {
-          console.log('New location:', newLocation);
-          setLocation(newLocation.coords);
-          setGpsAccuracy(newLocation.coords.accuracy);
-          
-          // Add to route coordinates for drawing on map
-          const newCoords = {
-            latitude: newLocation.coords.latitude,
-            longitude: newLocation.coords.longitude
-          };
-          setRouteCoordinates(prev => [...prev, newCoords]);
-          
-          // Update distance calculation
-          updateDistance(newCoords);
+          // Only use high accuracy readings to reduce error
+          if (newLocation.coords.accuracy !== null && newLocation.coords.accuracy <= 15) {  // Only accept readings with 15m accuracy or better
+            console.log('New location:', newLocation);
+            setLocation(newLocation.coords);
+            setGpsAccuracy(newLocation.coords.accuracy);
+            
+            // Add to route coordinates for drawing on map
+            const newCoords = {
+              latitude: newLocation.coords.latitude,
+              longitude: newLocation.coords.longitude
+            };
+            if (isValidCoordinate(newCoords)) {
+              setRouteCoordinates(prev => [...prev, newCoords]);
+              // Update distance calculation
+              updateDistance(newCoords);
+            }
+          }
         }
       );
     } catch (error) {
       console.error('Error starting location tracking:', error);
       setErrorMsg('Failed to start location tracking');
     }
+  };
+
+  // Add this function to smooth GPS data
+  const isValidCoordinate = (newCoords: {latitude: number, longitude: number}) => {
+    if (routeCoordinates.length < 2) return true;
+    
+    const lastCoord = routeCoordinates[routeCoordinates.length - 1];
+    const prevCoord = routeCoordinates[routeCoordinates.length - 2];
+    
+    // Calculate speeds between points to detect anomalies
+    const lastSegmentDistance = calculateDistance(
+      prevCoord.latitude, prevCoord.longitude, 
+      lastCoord.latitude, lastCoord.longitude
+    );
+    
+    const newSegmentDistance = calculateDistance(
+      lastCoord.latitude, lastCoord.longitude,
+      newCoords.latitude, newCoords.longitude
+    );
+    
+    const timeInterval = 1; // Assuming 1 second between readings
+    const lastSpeed = lastSegmentDistance / timeInterval; // meters per second
+    const newSpeed = newSegmentDistance / timeInterval; // meters per second
+    
+    // If new speed is more than 3x the previous speed, it's likely an error
+    // Max human running speed is about 10 m/s (36 km/h), so filter anything above
+    return newSpeed < 10 && newSpeed < lastSpeed * 3;
   };
 
   // Stop tracking location
@@ -239,18 +270,45 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
         newCoords.longitude
       );
       
-      // Only count movement over 3 meters to filter GPS jitter
-      if (segmentDistance > 3) {
-        setDistance(prevDistance => prevDistance + segmentDistance / 1000); // Convert to km
+      // Much stricter filtering - GPS can easily add phantom movements
+      if (segmentDistance > 3 && segmentDistance < 50) {
+        // Apply correction factor for GPS inaccuracies
+        const correctedDistance = segmentDistance * 0.95 / 1000; // Increased from 0.9 to 0.95
+        
+        // Update distance state
+        setDistance(prevDistance => {
+          // Calculate calories INSIDE this callback to use the updated distance
+          const updatedDistance = prevDistance + correctedDistance;
+          setCalories(calculateCalories(updatedDistance, seconds));
+          return updatedDistance;
+        });
       }
     }
   };
 
   // calorieCalc formula
   const calculateCalories = (distanceKm: number, durationSeconds: number) => {
-    // change - ask for user calories later
-    const defaultWeightKg = 70; // Default weight in kg
-    const MET = 8; // Metabolic Equivalent for running (varies by pace)
+    // Standard weight - later you can get this from user profile
+    const defaultWeightKg = 70; 
+    
+    // Calculate pace (min/km) to determine appropriate MET value
+    let MET = 8; // Default value
+    if (durationSeconds > 0 && distanceKm > 0) {
+      const paceMinPerKm = (durationSeconds / 60) / distanceKm;
+      
+      // Adjust MET based on pace (slower pace = lower MET)
+      if (paceMinPerKm > 8) { // Very slow jogging or walking
+        MET = 4.5;
+      } else if (paceMinPerKm > 6) { // Slow jogging
+        MET = 6;
+      } else if (paceMinPerKm > 5) { // Moderate running
+        MET = 8;
+      } else { // Fast running
+        MET = 10;
+      }
+    }
+    
+    // Proper calorie formula: MET × weight(kg) × duration(hours)
     const durationHours = durationSeconds / 3600;
     return MET * defaultWeightKg * durationHours;
   };
