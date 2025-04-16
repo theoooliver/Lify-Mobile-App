@@ -17,6 +17,26 @@ import axios from 'axios';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { ParamListBase } from '@react-navigation/native';
+import Constants from 'expo-constants';
+
+// Default simulator coordinates
+const SIMULATOR_DEFAULT_LOCATION = {
+  latitude: 29.034974470863464,
+  longitude: -81.3031914252584,
+  latitudeDelta: 0.005,
+  longitudeDelta: 0.005,
+  altitude: 0,
+  accuracy: 5,
+  altitudeAccuracy: 5,
+  heading: 0,
+  speed: 0
+};
+
+// Check if running in simulator
+const isSimulator = () => {
+  return Platform.OS === 'ios' && !Platform.isPad && !Platform.isTV && 
+    (!Constants.isDevice || Constants.debugMode);
+};
 
 type GoalRunScreenProps = {
   navigation: StackNavigationProp<ParamListBase>;
@@ -54,32 +74,51 @@ const GoalRunScreen = ({ navigation }: GoalRunScreenProps) => {
       await requestLocationPermissions();
       
       try {
-        // Use high accuracy and longer timeout for initial position
-        let initialLocation = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Highest,
-          timeInterval: 5000
-        });
-        
-        console.log('Initial location:', initialLocation);
-        
-        // Only update state if component is still mounted
-        if (isMounted) {
-          setLocation(initialLocation.coords);
+        // If in simulator, use default location
+        if (isSimulator()) {
+          console.log('Running in simulator, using default location');
+          if (isMounted) {
+            setLocation(SIMULATOR_DEFAULT_LOCATION);
+            
+            if (mapRef.current) {
+              mapRef.current.animateToRegion({
+                latitude: SIMULATOR_DEFAULT_LOCATION.latitude,
+                longitude: SIMULATOR_DEFAULT_LOCATION.longitude,
+                latitudeDelta: 0.005,
+                longitudeDelta: 0.005,
+              });
+            }
+          }
+        } else {
+          // Use high accuracy and longer timeout for initial position
+          let initialLocation = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Highest,
+            timeInterval: 5000
+          });
           
-          // Center map on location
-          if (mapRef.current) {
-            mapRef.current.animateToRegion({
-              latitude: initialLocation.coords.latitude,
-              longitude: initialLocation.coords.longitude,
-              latitudeDelta: 0.005,
-              longitudeDelta: 0.005,
-            });
+          console.log('Initial location:', initialLocation);
+          
+          // Only update state if component is still mounted
+          if (isMounted) {
+            setLocation(initialLocation.coords);
+            
+            // Center map on location
+            if (mapRef.current) {
+              mapRef.current.animateToRegion({
+                latitude: initialLocation.coords.latitude,
+                longitude: initialLocation.coords.longitude,
+                latitudeDelta: 0.005,
+                longitudeDelta: 0.005,
+              });
+            }
           }
         }
       } catch (err) {
         console.error('Error getting initial position:', err);
         if (isMounted) {
-          Alert.alert('Location Error', 'Unable to get your current location. Please ensure location services are enabled.');
+          // Fallback to simulator coordinates on error
+          setLocation(SIMULATOR_DEFAULT_LOCATION);
+          Alert.alert('Location Error', 'Using default location for demonstration purposes.');
         }
       }
     })();
