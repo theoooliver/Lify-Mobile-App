@@ -50,6 +50,25 @@ async function requestLocationPermissions() {
   }
 }
 
+// Default simulator coordinates
+const SIMULATOR_DEFAULT_LOCATION = {
+  latitude: 29.034974470863464,
+  longitude: -81.3031914252584,
+  latitudeDelta: 0.005,
+  longitudeDelta: 0.005,
+  altitude: 0,
+  accuracy: 5,
+  altitudeAccuracy: 5,
+  heading: 0,
+  speed: 0
+};
+
+// Check if running in simulator
+const isSimulator = () => {
+  return Platform.OS === 'ios' && !Platform.isPad && !Platform.isTV && 
+    (!Constants.isDevice || Constants.debugMode);
+};
+
 const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) => {
   // Session state
   const [isActive, setIsActive] = useState(false);
@@ -94,8 +113,14 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
     (async () => {
       await requestLocationPermissions();
       
-      // Start tracking location if permission is granted
-      startLocationTracking();
+      // If in simulator, use default location
+      if (isSimulator()) {
+        console.log('Running in simulator, using default location');
+        setLocation(SIMULATOR_DEFAULT_LOCATION);
+      } else {
+        // Start tracking location if permission is granted
+        startLocationTracking();
+      }
     })();
 
     // Clean up when component unmounts
@@ -176,7 +201,21 @@ const RunningSessionScreen = ({ navigation, route }: RunningSessionScreenProps) 
         return;
       }
 
-      // Start foreground updates with error handling
+      // If in simulator, simulate location updates
+      if (isSimulator()) {
+        // Set initial location
+        setLocation(SIMULATOR_DEFAULT_LOCATION);
+        
+        // Simulate a location watch by adding the initial location to route coordinates
+        const newCoords = {
+          latitude: SIMULATOR_DEFAULT_LOCATION.latitude,
+          longitude: SIMULATOR_DEFAULT_LOCATION.longitude
+        };
+        setRouteCoordinates(prev => [...prev, newCoords]);
+        return;
+      }
+
+      // Start foreground updates with error handling for real devices
       locationSubscription.current = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.BestForNavigation,
