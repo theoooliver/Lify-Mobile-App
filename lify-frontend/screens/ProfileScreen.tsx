@@ -18,9 +18,11 @@ function ProfileScreen({ navigation }: { navigation: any }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [originalDateOfBirth, setOriginalDateOfBirth] = useState<string>('');
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [activityLevel, setActivityLevel] = useState<number | null>(null);
+  const [gender, setGender] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -39,6 +41,49 @@ function ProfileScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const calculateAge = (dobString: string): number | null => {
+    if (!dobString) return null;
+    
+    try {
+      const dob = new Date(dobString);
+      if (isNaN(dob.getTime())) return null;
+      
+      const today = new Date();
+      let age = today.getFullYear() - dob.getFullYear();
+      const monthDiff = today.getMonth() - dob.getMonth();
+      
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+      }
+      
+      return age;
+    } catch (error) {
+      console.error('Error calculating age:', error);
+      return null;
+    }
+  };
+
+  const calculateBMR = (): number | null => {
+    if (!gender || !weight || !height) return null;
+    
+    const age = calculateAge(originalDateOfBirth);
+    if (!age) return null;
+    
+    const weightNum = parseFloat(weight);
+    const heightNum = parseFloat(height);
+    
+    if (isNaN(weightNum) || isNaN(heightNum)) return null;
+    
+    let result = 0;
+    if (gender === 'male') {
+      result = 88.362 + (13.397 * weightNum) + (4.799 * heightNum) - (5.677 * age);
+    } else if (gender === 'female') {
+      result = 447.593 + (9.247 * weightNum) + (3.098 * heightNum) - (4.330 * age);
+    }
+    
+    return result;
+  };
+
   useEffect(() => {
     const fetchUserProfile = async () => {
       if (user) {
@@ -49,11 +94,13 @@ function ProfileScreen({ navigation }: { navigation: any }) {
             const userData = userDoc.data();
             const dob = userData?.dateOfBirth || '';
             setDateOfBirth(formatDate(dob));
+            setOriginalDateOfBirth(dob);
             
             setUsername(userData?.usernameDisplay || userData?.username || '');
             setHeight(userData?.height ? userData.height.toString() : '');
             setWeight(userData?.weight ? userData.weight.toString() : '');
             setActivityLevel(userData?.activityLevel || null);
+            setGender(userData?.gender || null);
           }
         } catch (error) {
           console.error('Error fetching user profile:', error);
@@ -379,6 +426,36 @@ function ProfileScreen({ navigation }: { navigation: any }) {
                   <Text style={styles.sectionTitle}>Fitness Information</Text>
                   
                   <View style={styles.infoRow}>
+                    <MaterialCommunityIcons 
+                      name="calendar-account" 
+                      size={20} 
+                      color={COLORS.primary} 
+                      style={styles.infoIcon} 
+                    />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Age</Text>
+                      <Text style={styles.infoValue}>
+                        {calculateAge(originalDateOfBirth) ? `${calculateAge(originalDateOfBirth)} years` : 'Not set'}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons 
+                      name={gender === 'male' ? "gender-male" : gender === 'female' ? "gender-female" : "gender-male-female"} 
+                      size={20} 
+                      color={COLORS.primary} 
+                      style={styles.infoIcon} 
+                    />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Gender</Text>
+                      <Text style={styles.infoValue}>
+                        {gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : 'Not set'}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
                     <MaterialCommunityIcons name="human-male-height" size={20} color={COLORS.primary} style={styles.infoIcon} />
                     <View style={styles.infoTextContainer}>
                       <Text style={styles.infoLabel}>Height</Text>
@@ -391,6 +468,19 @@ function ProfileScreen({ navigation }: { navigation: any }) {
                     <View style={styles.infoTextContainer}>
                       <Text style={styles.infoLabel}>Weight</Text>
                       <Text style={styles.infoValue}>{weight ? `${weight} kg` : 'Not set'}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.infoRow}>
+                    <MaterialCommunityIcons name="fire" size={20} color={COLORS.primary} style={styles.infoIcon} />
+                    <View style={styles.infoTextContainer}>
+                      <Text style={styles.infoLabel}>Basal Metabolic Rate (BMR)</Text>
+                      <Text style={styles.infoValue}>
+                        {calculateBMR() ? `${Math.round(calculateBMR()!)} kcal/day` : 'Not available'}
+                      </Text>
+                      <Text style={styles.activityLevelDescription}>
+                        Calories your body needs at complete rest
+                      </Text>
                     </View>
                   </View>
                   

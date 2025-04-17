@@ -43,6 +43,8 @@ function ProfileSetupScreen({ navigation, route }: Props) {
   const [weight, setWeight] = useState('');
   const [exerciseFrequency, setExerciseFrequency] = useState(3);
   const [exerciseDuration, setExerciseDuration] = useState(30);
+  const [gender, setGender] = useState<string | null>(null);
+  const [genderLocked, setGenderLocked] = useState(false); // Add state to track if gender is locked
   const [isLoading, setIsLoading] = useState(false);
   // Handle the case where route.params might be undefined
   const [isFirstSetup] = useState(route.params?.isFirstSetup ?? true);
@@ -89,6 +91,12 @@ function ProfileSetupScreen({ navigation, route }: Props) {
               if (userData.weight) setWeight(userData.weight.toString());
               if (userData.exerciseFrequency) setExerciseFrequency(userData.exerciseFrequency);
               if (userData.exerciseDuration) setExerciseDuration(userData.exerciseDuration);
+              
+              // If gender is already set, lock it
+              if (userData.gender) {
+                setGender(userData.gender);
+                setGenderLocked(true); // Lock gender editing
+              }
             }
           }
         } catch (error) {
@@ -110,6 +118,12 @@ function ProfileSetupScreen({ navigation, route }: Props) {
       Alert.alert('Error', 'Please enter your weight');
       return;
     }
+    
+    // Only require gender selection if it's the first setup
+    if (isFirstSetup && !gender) {
+      Alert.alert('Error', 'Please select your gender');
+      return;
+    }
 
     setIsLoading(true);
     
@@ -129,15 +143,23 @@ function ProfileSetupScreen({ navigation, route }: Props) {
       const docSnap = await getDoc(userDocRef);
       
       if (docSnap.exists()) {
-        // Update existing document
-        await updateDoc(userDocRef, {
+        // Update existing document - don't update gender
+        const updateData = {
           height: parseFloat(height),
           weight: parseFloat(weight),
           exerciseFrequency: exerciseFrequency,
           exerciseDuration: exerciseDuration,
-          activityLevel: activityLevel, // Add activity level
+          activityLevel: activityLevel,
           profileSetupCompleted: true
-        });
+        };
+        
+        // Only add gender during first setup
+        if (isFirstSetup && gender) {
+          // @ts-ignore (TypeScript might complain about adding to the object)
+          updateData.gender = gender;
+        }
+        
+        await updateDoc(userDocRef, updateData);
       } else {
         // Create new document
         await setDoc(userDocRef, {
@@ -145,7 +167,8 @@ function ProfileSetupScreen({ navigation, route }: Props) {
           weight: parseFloat(weight),
           exerciseFrequency: exerciseFrequency,
           exerciseDuration: exerciseDuration,
-          activityLevel: activityLevel, // Add activity level
+          activityLevel: activityLevel,
+          gender: gender, // Always include gender for new profiles
           profileSetupCompleted: true,
           email: user.email,
           displayName: user.displayName,
@@ -232,6 +255,50 @@ function ProfileSetupScreen({ navigation, route }: Props) {
                   />
                 </View>
               </View>
+              
+              {/* Only show gender selection on first setup */}
+              {isFirstSetup && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Gender</Text>
+                  <View style={styles.genderSelection}>
+                    <TouchableOpacity
+                      style={[
+                        styles.genderOption,
+                        gender === 'male' && styles.genderOptionSelected
+                      ]}
+                      onPress={() => setGender('male')}
+                    >
+                      <MaterialCommunityIcons
+                        name="gender-male"
+                        size={24}
+                        color={gender === 'male' ? COLORS.text.onPrimary : COLORS.primary}
+                      />
+                      <Text style={[
+                        styles.genderText,
+                        gender === 'male' && styles.genderTextSelected
+                      ]}>Male</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={[
+                        styles.genderOption,
+                        gender === 'female' && styles.genderOptionSelected
+                      ]}
+                      onPress={() => setGender('female')}
+                    >
+                      <MaterialCommunityIcons
+                        name="gender-female"
+                        size={24}
+                        color={gender === 'female' ? COLORS.text.onPrimary : COLORS.primary}
+                      />
+                      <Text style={[
+                        styles.genderText,
+                        gender === 'female' && styles.genderTextSelected
+                      ]}>Female</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
             
             <View style={styles.card}>
@@ -454,6 +521,47 @@ const styles = StyleSheet.create({
   skipButtonText: {
     ...TYPOGRAPHY.button,
     color: COLORS.text.secondary,
+  },
+  genderSelection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: SPACING.s,
+  },
+  genderOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: SPACING.m,
+    marginHorizontal: SPACING.xs,
+  },
+  genderOptionSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  genderOptionLocked: {
+    opacity: 0.5,
+    borderColor: '#ccc',
+  },
+  genderText: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.primary,
+    marginLeft: SPACING.s,
+  },
+  genderTextSelected: {
+    color: COLORS.text.onPrimary,
+  },
+  genderTextLocked: {
+    color: '#aaa',
+  },
+  lockedText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    color: COLORS.text.tertiary,
   },
 });
 

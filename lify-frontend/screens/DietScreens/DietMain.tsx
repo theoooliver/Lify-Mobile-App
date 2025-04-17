@@ -18,19 +18,12 @@ const DietMain = ({ navigation }: { navigation: any }) => {
         <Icon name="arrowleft" size={35} color="#FFFFFF" />
       </TouchableOpacity>
 
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={styles.DietMainButtons}
-        onPress={() => navigation.navigate("CalorieCalculator")}>
-        <Text style={styles.buttonText}>Calorie Calculator</Text>
-      </TouchableOpacity>
-
+      <View style={styles.container}>
         <TouchableOpacity
           style={styles.DietMainButtons}
           onPress={() => navigation.navigate("DietMeals")}>
             <Text style={styles.buttonText}>Diet Meals</Text>
         </TouchableOpacity>
-
       </View>
     </SafeAreaView>
   );
