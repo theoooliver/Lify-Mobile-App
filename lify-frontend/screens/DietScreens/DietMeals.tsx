@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TextInput,
-  Button,
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
@@ -12,10 +11,14 @@ import {
   Keyboard,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
-import Icon from "react-native-vector-icons/AntDesign";
+import FontAwesome from "react-native-vector-icons/FontAwesome";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import { LinearGradient } from "expo-linear-gradient";
 import axios from "axios";
-import { auth } from "../../firebaseConfig"; // Ensure Firebase is properly configured
+import { auth } from "../../firebaseConfig";
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from "../../styles/StyleSystem";
 
 const DietMeals = ({ navigation }: { navigation: any }) => {
   const [meal, setMeal] = useState("");
@@ -24,6 +27,7 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
   const [carbs, setCarbs] = useState("");
   const [servings, setServings] = useState("");
   const [mealID, setMealID] = useState("");
+  const [loading, setLoading] = useState(false);
 
   // Function to get the auth token
   const getAuthToken = async () => {
@@ -52,6 +56,8 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
       return;
     }
 
+    setLoading(true);
+
     try {
       const token = await getAuthToken();
       await axios.post(
@@ -71,17 +77,33 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
           },
         }
       );
-      Alert.alert("Success", "Meal added successfully.");
-      // Clear input fields after adding the meal
-      setMeal("");
-      setCalories("");
-      setProtein("");
-      setCarbs("");
-      setServings("");
-      setMealID("");
+      Alert.alert(
+        "Success", 
+        "Meal added successfully.", 
+        [
+          {
+            text: "View Meal Log",
+            onPress: () => navigation.navigate("MealDisplay"),
+          },
+          {
+            text: "Add Another",
+            onPress: () => {
+              // Clear input fields after adding the meal
+              setMeal("");
+              setCalories("");
+              setProtein("");
+              setCarbs("");
+              setServings("");
+              setMealID("");
+            },
+          },
+        ]
+      );
     } catch (error) {
       console.error("Error adding meal:", error);
       Alert.alert("Error", "Failed to add meal.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -89,64 +111,131 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <SafeAreaView style={styles.safeArea}>
-          {/* Back Button */}
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
+          {/* Header with gradient */}
+          <LinearGradient
+            colors={[COLORS.primaryDark, COLORS.primary]}
+            style={styles.header}
           >
-            <Icon name="arrowleft" size={35} color="#FFFFFF" />
-          </TouchableOpacity>
+            <View style={styles.headerContent}>
+              <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => navigation.goBack()}
+              >
+                <FontAwesome name="arrow-left" size={24} color={COLORS.text.onPrimary} />
+              </TouchableOpacity>
+              <Text style={styles.headerTitle}>Add Meal</Text>
+              <TouchableOpacity
+                style={styles.calendarButton}
+                onPress={() => navigation.navigate("MealDisplay")}
+              >
+                <FontAwesome name="calendar" size={24} color={COLORS.text.onPrimary} />
+              </TouchableOpacity>
+            </View>
+          </LinearGradient>
 
-          {/* Calendar Button */}
-          <TouchableOpacity
-            style={styles.calendarButton}
-            onPress={() => navigation.navigate("MealDisplay")}
-          >
-            <Icon name="calendar" size={35} color="#FFFFFF" />
-          </TouchableOpacity>
+          <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+            <View style={styles.formCard}>
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="food" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Meal Name</Text>
+                  <TextInput 
+                    style={styles.input} 
+                    value={meal} 
+                    onChangeText={setMeal}
+                    placeholder="e.g., Breakfast, Lunch, Snack"
+                  />
+                </View>
+              </View>
 
-          {/* Input Fields */}
-          <ScrollView style={styles.inputContainer}>
-            <View style={styles.container}>
-              <Text style={styles.label}>Meal:</Text>
-              <TextInput style={styles.input} value={meal} onChangeText={setMeal} />
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="fire" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Calories</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={calories}
+                    onChangeText={setCalories}
+                    placeholder="kcal"
+                  />
+                </View>
+              </View>
 
-              <Text style={styles.label}>Calories:</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={calories}
-                onChangeText={setCalories}
-              />
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="food-steak" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Protein</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={protein}
+                    onChangeText={setProtein}
+                    placeholder="grams"
+                  />
+                </View>
+              </View>
 
-              <Text style={styles.label}>Protein:</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={protein}
-                onChangeText={setProtein}
-              />
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="bread-slice" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Carbs</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={carbs}
+                    onChangeText={setCarbs}
+                    placeholder="grams"
+                  />
+                </View>
+              </View>
 
-              <Text style={styles.label}>Carbs:</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={carbs}
-                onChangeText={setCarbs}
-              />
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="silverware-fork-knife" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Servings</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={servings}
+                    onChangeText={setServings}
+                    placeholder="number of servings"
+                  />
+                </View>
+              </View>
 
-              <Text style={styles.label}>Servings:</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={servings}
-                onChangeText={setServings}
-              />
+              <View style={styles.inputGroup}>
+                <MaterialCommunityIcons name="identifier" size={24} color={COLORS.primary} style={styles.inputIcon} />
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.label}>Meal ID</Text>
+                  <TextInput 
+                    style={styles.input} 
+                    value={mealID} 
+                    onChangeText={setMealID}
+                    placeholder="unique identifier (optional)"
+                  />
+                </View>
+              </View>
 
-              <Text style={styles.label}>Meal ID:</Text>
-              <TextInput style={styles.input} value={mealID} onChangeText={setMealID} />
-
-              <Button title="Add Meal" onPress={addMeal} />
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={addMeal}
+                disabled={loading}
+              >
+                <LinearGradient
+                  colors={[COLORS.primary, COLORS.primaryDark]}
+                  style={styles.buttonGradient}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.text.onPrimary} />
+                  ) : (
+                    <>
+                      <MaterialCommunityIcons name="plus" size={24} color={COLORS.text.onPrimary} />
+                      <Text style={styles.addButtonText}>Add Meal</Text>
+                    </>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -158,70 +247,86 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F5F5F5", // Light gray background
+    backgroundColor: COLORS.background,
   },
-  backButton: {
-    position: "absolute",
-    top: 50,
-    left: 20,
-    zIndex: 1,
-    backgroundColor: "#3D8E33", // Green background
-    padding: 10,
-    borderRadius: 5,
-  },
-  calendarButton: {
-    position: "absolute",
-    top: 50,
-    right: 20,
-    zIndex: 1,
-    backgroundColor: "#3D8E33", // Green background
-    padding: 10,
-    borderRadius: 5,
-  },
-  inputContainer: {
-    flex: 1,
-    marginTop: 120,
-    paddingHorizontal: 20,
-  },
-  container: {
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    padding: 20,
-    borderRadius: 10,
+  header: {
+    paddingTop: 20,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    elevation: 4,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 3, // For Android shadow
+    shadowRadius: 4,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    padding: 10,
-    borderRadius: 5,
-    marginTop: 10,
-    backgroundColor: "#FFFFFF",
-    width: "100%",
+  headerContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.l,
+  },
+  headerTitle: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.text.onPrimary,
+  },
+  backButton: {
+    padding: SPACING.xs,
+  },
+  calendarButton: {
+    padding: SPACING.xs,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: SPACING.l,
+  },
+  formCard: {
+    ...COMPONENTS.card,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 16,
+    padding: SPACING.l,
+  },
+  inputGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.m,
+  },
+  inputIcon: {
+    marginRight: SPACING.m,
+  },
+  inputWrapper: {
+    flex: 1,
   },
   label: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#333",
-    marginTop: 10,
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    marginBottom: SPACING.xs,
+  },
+  input: {
+    ...TYPOGRAPHY.body1,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 8,
+    padding: SPACING.m,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   addButton: {
-    backgroundColor: "#3D8E33",
-    padding: 15,
-    borderRadius: 5,
-    marginTop: 20,
-    width: "100%",
-    alignItems: "center",
+    marginTop: SPACING.l,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  buttonGradient: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.m,
   },
   addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "bold",
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
+    marginLeft: SPACING.s,
   },
 });
 

@@ -7,11 +7,17 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import Icon from "react-native-vector-icons/AntDesign";
+import FontAwesome from "react-native-vector-icons/FontAwesome";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import { LinearGradient } from "expo-linear-gradient";
 import axios from "axios";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { auth } from "../../firebaseConfig";
+import { getFirestore, doc, getDoc } from "firebase/firestore";
+import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from "../../styles/StyleSystem";
 
 const MealDisplay = ({ navigation }: { navigation: any }) => {
   const [meals, setMeals] = useState<
@@ -22,6 +28,10 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
   const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [bmr, setBmr] = useState<number | null>(null);
+  const [activityLevel, setActivityLevel] = useState<number | null>(null);
+  const [remainingCalories, setRemainingCalories] = useState<number | null>(null);
+  const firestore = getFirestore();
 
   const formattedDate = `${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1)
     .toString()
@@ -37,7 +47,6 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
         throw new Error("User not logged in");
       }
 
-      console.log(`Fetching meals for date: ${formattedDate} with user: ${user.uid}`);
       const token = await user.getIdToken();
 
       const response = await axios.get(
@@ -50,41 +59,26 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
         }
       );
 
-      console.log(`Received ${response.data.length} meals from server`);
-
       if (Array.isArray(response.data)) {
         const filteredMeals = response.data.filter((meal: { eatenAt: string }) => {
           if (!meal.eatenAt) {
-            console.log("Warning: meal without eatenAt date", meal);
             return false;
           }
 
           try {
             const mealDate = new Date(meal.eatenAt).toISOString().split("T")[0];
-            const matches = mealDate === formattedDate;
-            console.log(`Meal date: ${mealDate}, Selected date: ${formattedDate}, Match: ${matches}`);
-            return matches;
+            return mealDate === formattedDate;
           } catch (error) {
-            console.log(`Error parsing date: ${meal.eatenAt}`, error);
             return false;
           }
         });
 
-        console.log(`Filtered to ${filteredMeals.length} meals for ${formattedDate}`);
         setMeals(filteredMeals);
       } else {
-        console.log("Response data is not an array:", response.data);
         setMeals([]);
       }
     } catch (error) {
-      console.error("Error fetching meals:", error);
-
       if (axios.isAxiosError(error)) {
-        console.log("Axios error details:");
-        console.log(`- Status: ${error.response?.status}`);
-        console.log(`- Status text: ${error.response?.statusText}`);
-        console.log(`- Data:`, error.response?.data);
-
         if (error.response?.status === 401) {
           Alert.alert("Unauthorized", "You are not authorized to access this data. Please log in again.");
           setError("Authentication error");
@@ -94,13 +88,6 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
             "The meal log endpoint was not found. Please contact the app administrator."
           );
           setError("API endpoint not found");
-
-          try {
-            console.log("Attempting direct Firestore query...");
-            setError("Please check app updates or contact support");
-          } catch (e) {
-            console.error("Fallback approach failed:", e);
-          }
         } else if (error.response?.status === 500) {
           Alert.alert("Server Error", "The meal log server is experiencing issues. Please try again later.");
           setError("Server error. Please contact the app administrator.");
@@ -116,6 +103,56 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
       setLoading(false);
     }
   };
+
+  const fetchUserProfile = async () => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const userDocRef = doc(firestore, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+
+        if (userData.activityLevel) {
+          setActivityLevel(userData.activityLevel);
+        }
+
+        if (userData.bmr) {
+          setBmr(userData.bmr);
+        } else if (userData.height && userData.weight && userData.gender) {
+          const age = userData.age || 30;
+          const height = userData.height;
+          const weight = userData.weight;
+          const gender = userData.gender;
+
+          let calculatedBmr = 0;
+          if (gender === "male") {
+            calculatedBmr = 88.362 + 13.397 * weight + 4.799 * height - 5.677 * age;
+          } else if (gender === "female") {
+            calculatedBmr = 447.593 + 9.247 * weight + 3.098 * height - 4.33 * age;
+          }
+
+          setBmr(calculatedBmr);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (bmr && activityLevel) {
+      const totalDailyCalories = Math.round(bmr * activityLevel);
+      const remaining = totalDailyCalories - totals.calories;
+      setRemainingCalories(remaining);
+    }
+  }, [bmr, activityLevel, totals.calories]);
+
+  useEffect(() => {
+    fetchUserProfile();
+  }, []);
 
   useEffect(() => {
     const totalCalories = meals.reduce((sum, meal) => sum + meal.calories, 0);
@@ -158,30 +195,67 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
 
       Alert.alert("Success", "Meal deleted successfully.");
     } catch (error) {
-      console.error("Error deleting meal:", error);
       Alert.alert("Error", "Failed to delete meal.");
     }
   };
 
+  const goToPreviousDay = () => {
+    const prevDay = new Date(selectedDate);
+    prevDay.setDate(prevDay.getDate() - 1);
+    setSelectedDate(prevDay);
+  };
+
+  const goToNextDay = () => {
+    const nextDay = new Date(selectedDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+    setSelectedDate(nextDay);
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
+      <LinearGradient
+        colors={[COLORS.primaryDark, COLORS.primary]}
+        style={styles.header}
       >
-        <Icon name="arrowleft" size={24} color="#FFFFFF" />
-      </TouchableOpacity>
+        <View style={styles.headerContent}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <FontAwesome name="arrow-left" size={24} color={COLORS.text.onPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Meal Log</Text>
+          <TouchableOpacity
+            style={styles.calendarButton}
+            onPress={() => setShowDatePicker(true)}
+          >
+            <FontAwesome name="calendar" size={24} color={COLORS.text.onPrimary} />
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
 
-      <View style={styles.dateDisplay}>
-        <Text style={styles.dateText}>Selected Date: {formattedDate}</Text>
+      <View style={styles.dateNavigationContainer}>
+        <TouchableOpacity 
+          style={styles.dateNavigationButton} 
+          onPress={goToPreviousDay}
+        >
+          <MaterialCommunityIcons name="chevron-left" size={24} color={COLORS.primary} />
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={styles.dateDisplay}
+          onPress={() => setShowDatePicker(true)}
+        >
+          <Text style={styles.dateText}>{formattedDate}</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          style={styles.dateNavigationButton} 
+          onPress={goToNextDay}
+        >
+          <MaterialCommunityIcons name="chevron-right" size={24} color={COLORS.primary} />
+        </TouchableOpacity>
       </View>
-
-      <TouchableOpacity
-        style={styles.calendarButton}
-        onPress={() => setShowDatePicker(true)}
-      >
-        <Icon name="calendar" size={50} color="#3D8E33" />
-      </TouchableOpacity>
 
       {showDatePicker && (
         <DateTimePicker
@@ -193,17 +267,51 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
       )}
 
       <View style={styles.totalsContainer}>
-        <Text style={styles.totalsText}>Total Calories: {totals.calories} kcal</Text>
-        <Text style={styles.totalsText}>Total Protein: {totals.protein} g</Text>
-        <Text style={styles.totalsText}>Total Carbs: {totals.carbs} g</Text>
+        <View style={styles.totalItem}>
+          <MaterialCommunityIcons name="fire" size={24} color={COLORS.primary} />
+          <Text style={styles.totalValue}>{totals.calories}</Text>
+          <Text style={styles.totalLabel}>Calories</Text>
+        </View>
+        <View style={styles.totalItem}>
+          <MaterialCommunityIcons name="food-steak" size={24} color={COLORS.primary} />
+          <Text style={styles.totalValue}>{totals.protein}g</Text>
+          <Text style={styles.totalLabel}>Protein</Text>
+        </View>
+        <View style={styles.totalItem}>
+          <MaterialCommunityIcons name="bread-slice" size={24} color={COLORS.primary} />
+          <Text style={styles.totalValue}>{totals.carbs}g</Text>
+          <Text style={styles.totalLabel}>Carbs</Text>
+        </View>
       </View>
+
+      {remainingCalories !== null && (
+        <View style={styles.remainingCaloriesContainer}>
+          <MaterialCommunityIcons
+            name="calculator"
+            size={20}
+            color={remainingCalories > 0 ? COLORS.success : COLORS.error}
+          />
+          <Text
+            style={[
+              styles.remainingCaloriesText,
+              { color: remainingCalories > 0 ? COLORS.success : COLORS.error },
+            ]}
+          >
+            {remainingCalories > 0
+              ? `Calories Remaining: ${remainingCalories}`
+              : `Calorie Limit Exceeded by: ${Math.abs(remainingCalories)}`}
+          </Text>
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
           <Text style={styles.loadingText}>Loading meal data...</Text>
         </View>
       ) : error ? (
         <View style={styles.errorContainer}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={48} color={COLORS.error} />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={fetchMeals}>
             <Text style={styles.retryButtonText}>Retry</Text>
@@ -211,143 +319,304 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
         </View>
       ) : meals.length === 0 ? (
         <View style={styles.emptyContainer}>
+          <MaterialCommunityIcons name="food-off" size={64} color={COLORS.text.secondary} />
           <Text style={styles.emptyText}>No meals recorded for this date</Text>
+          
+          {/* Large centered Add Meal button for empty days */}
+          <TouchableOpacity
+            style={styles.emptyStateAddButton}
+            onPress={() => navigation.navigate("DietMeals")}
+          >
+            <LinearGradient
+              colors={[COLORS.primary, COLORS.primaryDark]}
+              style={styles.emptyStateButtonGradient}
+            >
+              <MaterialCommunityIcons name="plus" size={24} color={COLORS.text.onPrimary} />
+              <Text style={styles.emptyStateAddButtonText}>Add Meal</Text>
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
           data={meals}
           keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContainer}
           renderItem={({ item }) => (
-            <View style={styles.mealItem}>
-              <Text style={styles.mealText}>Meal: {item.mealType}</Text>
-              <Text style={styles.mealText}>Calories: {item.calories} kcal</Text>
-              <Text style={styles.mealText}>Protein: {item.protein} g</Text>
-              <Text style={styles.mealText}>Carbs: {item.carbs} g</Text>
-              <Text style={styles.mealText}>Servings: {item.servings}</Text>
-              <Text style={styles.mealText}>Eaten At: {new Date(item.eatenAt).toLocaleTimeString()}</Text>
+            <View style={styles.mealCard}>
+              <View style={styles.mealHeader}>
+                <Text style={styles.mealType}>{item.mealType}</Text>
+                <TouchableOpacity
+                  style={styles.deleteButton}
+                  onPress={() => deleteMeal(item.id)}
+                >
+                  <MaterialCommunityIcons name="delete-outline" size={24} color={COLORS.error} />
+                </TouchableOpacity>
+              </View>
 
-              <TouchableOpacity
-                style={styles.deleteButton}
-                onPress={() => deleteMeal(item.id)}
-              >
-                <Icon name="delete" size={24} color="#FF0000" />
-              </TouchableOpacity>
+              <View style={styles.mealDetails}>
+                <View style={styles.mealDetailItem}>
+                  <MaterialCommunityIcons name="fire" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{item.calories} kcal</Text>
+                </View>
+                <View style={styles.mealDetailItem}>
+                  <MaterialCommunityIcons name="food-steak" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{item.protein}g protein</Text>
+                </View>
+                <View style={styles.mealDetailItem}>
+                  <MaterialCommunityIcons name="bread-slice" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{item.carbs}g carbs</Text>
+                </View>
+                <View style={styles.mealDetailItem}>
+                  <MaterialCommunityIcons name="silverware-fork-knife" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{item.servings} servings</Text>
+                </View>
+                <View style={styles.mealDetailItem}>
+                  <MaterialCommunityIcons name="clock-outline" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{new Date(item.eatenAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                </View>
+              </View>
             </View>
           )}
         />
+      )}
+
+      {/* Floating Add Meal Button - only visible when meals exist */}
+      {!loading && !error && meals.length > 0 && (
+        <TouchableOpacity
+          style={styles.floatingAddButton}
+          onPress={() => navigation.navigate("DietMeals")}
+        >
+          <LinearGradient
+            colors={[COLORS.primary, COLORS.primaryDark]}
+            style={styles.floatingButtonGradient}
+          >
+            <MaterialCommunityIcons name="plus" size={30} color={COLORS.text.onPrimary} />
+          </LinearGradient>
+        </TouchableOpacity>
       )}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  header: {
+    paddingTop: 20,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  headerContent: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: SPACING.l,
+  },
+  headerTitle: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.text.onPrimary,
+  },
+  backButton: {
+    padding: SPACING.xs,
+  },
+  calendarButton: {
+    padding: SPACING.xs,
+  },
+  dateNavigationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: SPACING.l,
+    marginBottom: SPACING.m,
+  },
+  dateNavigationButton: {
+    padding: SPACING.s,
+  },
+  dateDisplay: {
+    paddingHorizontal: SPACING.m,
+    paddingVertical: SPACING.xs,
+    borderRadius: 8,
+    backgroundColor: COLORS.surfaceLight,
+  },
+  dateText: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.primary,
+  },
+  totalsContainer: {
+    ...COMPONENTS.card,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginHorizontal: SPACING.m,
+    marginBottom: SPACING.m,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 16,
+    padding: SPACING.m,
+  },
+  totalItem: {
+    alignItems: "center",
+  },
+  totalValue: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.primary,
+    marginTop: SPACING.xs,
+  },
+  totalLabel: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+  },
+  remainingCaloriesContainer: {
+    ...COMPONENTS.card,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 8,
+    marginHorizontal: SPACING.m,
+    marginBottom: SPACING.m,
+    paddingVertical: SPACING.s,
+    paddingHorizontal: SPACING.m,
+  },
+  remainingCaloriesText: {
+    ...TYPOGRAPHY.body1,
+    fontWeight: "bold",
+    marginLeft: SPACING.s,
+  },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: SPACING.l,
   },
   loadingText: {
-    fontSize: 16,
-    color: '#666',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.secondary,
+    marginTop: SPACING.m,
   },
   errorContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: SPACING.l,
   },
   errorText: {
-    fontSize: 16,
-    color: '#FF0000',
-    marginBottom: 20,
-    textAlign: 'center',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.error,
+    marginVertical: SPACING.m,
+    textAlign: "center",
   },
   retryButton: {
-    backgroundColor: '#3D8E33',
-    padding: 10,
-    borderRadius: 5,
+    backgroundColor: COLORS.primary,
+    padding: SPACING.m,
+    borderRadius: 8,
   },
   retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
+    ...TYPOGRAPHY.button,
+    color: COLORS.text.onPrimary,
   },
   emptyContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: SPACING.l,
   },
   emptyText: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text.secondary,
+    marginVertical: SPACING.m,
+    textAlign: "center",
   },
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
+  
+  // Styled button for empty days
+  emptyStateAddButton: {
+    width: "70%",
+    height: 56,
+    borderRadius: 12,
+    overflow: "hidden",
+    marginTop: SPACING.xl,
   },
-  backButton: {
-    position: "absolute",
-    top: 50,
-    left: 20,
-    zIndex: 1,
-    backgroundColor: "#3D8E33",
-    padding: 10,
+  emptyStateButtonGradient: {
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    width: 40,
-    height: 40,
+    width: "100%",
+    height: "100%",
+    paddingHorizontal: SPACING.l,
   },
-  calendarButton: {
-    position: "absolute",
-    top: 50,
-    right: 20,
-    zIndex: 1,
-    padding: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  dateDisplay: {
-    alignItems: "center",
-    marginTop: 100,
-    marginBottom: 20,
-  },
-  dateText: {
+  emptyStateAddButtonText: {
+    ...TYPOGRAPHY.button,
     fontSize: 18,
-    color: "#333",
+    color: COLORS.text.onPrimary,
+    marginLeft: SPACING.s,
   },
-  totalsContainer: {
+  
+  // Float button for days with meals
+  floatingAddButton: {
+    position: "absolute",
+    bottom: SPACING.xl,
+    right: SPACING.xl,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    overflow: "hidden",
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+  },
+  floatingButtonGradient: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
     alignItems: "center",
-    marginBottom: 20,
-    padding: 10,
-    backgroundColor: "#3D8E33",
-    borderRadius: 10,
-    marginHorizontal: 20,
   },
-  totalsText: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#FFFFFF",
+  
+  listContainer: {
+    padding: SPACING.m,
   },
-  mealItem: {
-    padding: 15,
+  mealCard: {
+    ...COMPONENTS.card,
+    marginBottom: SPACING.m,
+    borderRadius: 16,
+    backgroundColor: COLORS.surfaceLight,
+    padding: SPACING.m,
+  },
+  mealHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: "#ccc",
-    backgroundColor: "#f9f9f9",
-    marginBottom: 5,
-    borderRadius: 5,
+    borderBottomColor: COLORS.border,
+    paddingBottom: SPACING.s,
+    marginBottom: SPACING.s,
   },
-  mealText: {
-    fontSize: 16,
-    color: "#333",
+  mealType: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text.primary,
   },
   deleteButton: {
-    marginTop: 10,
-    alignSelf: "flex-end",
-    backgroundColor: "#FFCCCC",
-    padding: 10,
-    borderRadius: 5,
+    padding: SPACING.xs,
+  },
+  mealDetails: {
+    marginTop: SPACING.xs,
+  },
+  mealDetailItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: SPACING.xs,
+  },
+  mealDetailText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text.primary,
+    marginLeft: SPACING.s,
   },
 });
 

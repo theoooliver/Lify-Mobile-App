@@ -126,7 +126,7 @@ function MainScreen({ navigation }: { navigation: any }) {
         {/* Diet Section */}
         <TouchableOpacity 
           style={styles.moduleCard} 
-          onPress={() => navigation.navigate('DietMain')}
+          onPress={() => navigation.navigate('MealDisplay')}
           activeOpacity={0.8}
         >
           <View style={styles.iconContainer}>
