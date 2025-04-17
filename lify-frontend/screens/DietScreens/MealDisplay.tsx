@@ -21,11 +21,11 @@ import { COLORS, TYPOGRAPHY, SPACING, COMPONENTS } from "../../styles/StyleSyste
 
 const MealDisplay = ({ navigation }: { navigation: any }) => {
   const [meals, setMeals] = useState<
-    { id: string; mealType: string; calories: number; protein: number; carbs: number; servings: number; eatenAt: string }[]
+    { id: string; mealType: string; calories: number; protein: number; carbs: number; fat: number; eatenAt: string }[]
   >([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0 });
+  const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [bmr, setBmr] = useState<number | null>(null);
@@ -158,8 +158,9 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
     const totalCalories = meals.reduce((sum, meal) => sum + meal.calories, 0);
     const totalProtein = meals.reduce((sum, meal) => sum + meal.protein, 0);
     const totalCarbs = meals.reduce((sum, meal) => sum + meal.carbs, 0);
+    const totalFat = meals.reduce((sum, meal) => sum + (meal.fat || 0), 0);
 
-    setTotals({ calories: totalCalories, protein: totalProtein, carbs: totalCarbs });
+    setTotals({ calories: totalCalories, protein: totalProtein, carbs: totalCarbs, fat: totalFat });
   }, [meals]);
 
   useEffect(() => {
@@ -282,6 +283,11 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
           <Text style={styles.totalValue}>{totals.carbs}g</Text>
           <Text style={styles.totalLabel}>Carbs</Text>
         </View>
+        <View style={styles.totalItem}>
+          <MaterialCommunityIcons name="oil" size={24} color={COLORS.primary} />
+          <Text style={styles.totalValue}>{totals.fat}g</Text>
+          <Text style={styles.totalLabel}>Fat</Text>
+        </View>
       </View>
 
       {remainingCalories !== null && (
@@ -344,7 +350,16 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
           renderItem={({ item }) => (
             <View style={styles.mealCard}>
               <View style={styles.mealHeader}>
-                <Text style={styles.mealType}>{item.mealType}</Text>
+                <View style={styles.mealNameTimeContainer}>
+                  <Text style={styles.mealType}>{item.mealType}</Text>
+                  <View style={styles.mealTimeContainer}>
+                    <MaterialCommunityIcons name="clock-outline" size={16} color={COLORS.text.secondary} />
+                    <Text style={styles.mealTimeText}>
+                      {new Date(item.eatenAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </Text>
+                  </View>
+                </View>
+                
                 <TouchableOpacity
                   style={styles.deleteButton}
                   onPress={() => deleteMeal(item.id)}
@@ -367,12 +382,8 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
                   <Text style={styles.mealDetailText}>{item.carbs}g carbs</Text>
                 </View>
                 <View style={styles.mealDetailItem}>
-                  <MaterialCommunityIcons name="silverware-fork-knife" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{item.servings} servings</Text>
-                </View>
-                <View style={styles.mealDetailItem}>
-                  <MaterialCommunityIcons name="clock-outline" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{new Date(item.eatenAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                  <MaterialCommunityIcons name="oil" size={18} color={COLORS.primary} />
+                  <Text style={styles.mealDetailText}>{item.fat || 0}g fat</Text>
                 </View>
               </View>
             </View>
@@ -592,18 +603,34 @@ const styles = StyleSheet.create({
   mealHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     paddingBottom: SPACING.s,
     marginBottom: SPACING.s,
   },
+  mealNameTimeContainer: {
+    flex: 1,
+  },
   mealType: {
     ...TYPOGRAPHY.h3,
     color: COLORS.text.primary,
+    marginBottom: SPACING.xs,
+  },
+  mealTimeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 2,
+    marginTop: 2,
+  },
+  mealTimeText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.text.secondary,
+    marginLeft: 4,
   },
   deleteButton: {
     padding: SPACING.xs,
+    marginLeft: SPACING.s,
   },
   mealDetails: {
     marginTop: SPACING.xs,

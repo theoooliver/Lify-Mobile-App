@@ -198,4 +198,86 @@ router.delete('/mealLog/:logId', async (req, res) => {
   }
 });
 
+// GET /api/diet/nutrition/search
+// Search for food and get nutrition information
+router.get('/nutrition/search', async (req, res) => {
+  const query = req.query.query || '';
+  
+  if (!query) {
+    return res.status(400).json({ error: 'Search query is required' });
+  }
+  
+  try {
+    console.log(`Searching for food with query: ${query}`);
+    
+    // Search for food items matching the query
+    const response = await axios.get('https://api.spoonacular.com/food/ingredients/search', {
+      params: {
+        query,
+        apiKey: "REDACTED", // Use env variable in production
+        number: 5, // Limit results to 5 items
+        metaInformation: true,
+      },
+    });
+    
+    console.log(`Found ${response.data.results?.length || 0} results for "${query}"`);
+    res.status(200).json(response.data);
+  } catch (error) {
+    console.error('Error searching for food:', error.response?.data || error.message);
+    res.status(500).json({ error: 'Failed to search for food', details: error.message });
+  }
+});
+
+// GET /api/diet/nutrition/information/:id
+// Get detailed nutrition information for a specific ingredient
+router.get('/nutrition/information/:id', async (req, res) => {
+  const { id } = req.params;
+  const amount = req.query.amount || 100;
+  const unit = req.query.unit || 'g';
+  
+  if (!id) {
+    return res.status(400).json({ error: 'Ingredient ID is required' });
+  }
+  
+  try {
+    console.log(`Fetching nutrition for ingredient ID: ${id}, amount: ${amount}${unit}`);
+    
+    const response = await axios.get(`https://api.spoonacular.com/food/ingredients/${id}/information`, {
+      params: {
+        apiKey: "REDACTED", // Use env variable in production
+        amount,
+        unit,
+      },
+    });
+    
+    // Extract relevant nutrition information
+    const { name, nutrition } = response.data;
+    const nutrients = nutrition.nutrients.reduce((acc, nutrient) => {
+      acc[nutrient.name.toLowerCase()] = {
+        amount: nutrient.amount,
+        unit: nutrient.unit
+      };
+      return acc;
+    }, {});
+    
+    // Format the response to include only the data we need
+    const nutritionData = {
+      id,
+      name,
+      calories: nutrients.calories?.amount || 0,
+      protein: nutrients.protein?.amount || 0,
+      carbs: nutrients.carbohydrates?.amount || 0,
+      fat: nutrients.fat?.amount || 0,
+      amount,
+      unit,
+    };
+    
+    console.log(`Successfully retrieved nutrition data for ${name}`);
+    res.status(200).json(nutritionData);
+  } catch (error) {
+    console.error('Error fetching ingredient information:', error.response?.data || error.message);
+    res.status(500).json({ error: 'Failed to fetch ingredient information', details: error.message });
+  }
+});
+
 module.exports = router;
