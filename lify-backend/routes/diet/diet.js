@@ -54,9 +54,11 @@ router.post('/mealLog', async (req, res) => {
         mealId, 
         servings, 
         eatenAt, 
-        protein,    // New field
-        carbs,      // New field
-        calories,   // New field
+        protein,    // Protein in grams
+        carbs,      // Carbs in grams
+        calories,   // Calories in kcal
+        fat,        // New field - fat in grams
+        fiber,      // New field - fiber in grams
         extraData 
       } = req.body;
       
@@ -70,9 +72,11 @@ router.post('/mealLog', async (req, res) => {
         mealId,              // could be a reference to a recipe or product
         servings,            // number of servings consumed
         eatenAt,             // when the meal was eaten (ISO string)
-        protein: protein || null,    // New field - protein in grams
-        carbs: carbs || null,        // New field - carbs in grams
-        calories: calories || null,  // New field - calories in kcal
+        protein: protein || null,    // Protein in grams
+        carbs: carbs || null,        // Carbs in grams
+        calories: calories || null,  // Calories in kcal
+        fat: fat || null,            // Fat in grams
+        fiber: fiber || null,        // Fiber in grams
         extraData: extraData || {},  // optional additional details
         loggedAt: new Date().toISOString(), // when the log was created
       };
