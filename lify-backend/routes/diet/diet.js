@@ -57,6 +57,8 @@ router.post('/mealLog', async (req, res) => {
         protein,    // New field
         carbs,      // New field
         calories,   // New field
+        fat,        // Adding fat field to capture the fat value
+        foods,      // Capture foods array if present
         extraData 
       } = req.body;
       
@@ -65,6 +67,9 @@ router.post('/mealLog', async (req, res) => {
         return res.status(400).json({ error: 'mealType, mealId, servings, and eatenAt are required.' });
       }
   
+      // Log the meal data being saved for debugging
+      console.log('Saving meal with fat content:', fat);
+      
       const logData = {
         mealType,            // e.g., "breakfast", "lunch", "dinner", "snack"
         mealId,              // could be a reference to a recipe or product
@@ -73,6 +78,8 @@ router.post('/mealLog', async (req, res) => {
         protein: protein || null,    // New field - protein in grams
         carbs: carbs || null,        // New field - carbs in grams
         calories: calories || null,  // New field - calories in kcal
+        fat: fat || null,           // Add fat field to store fat content
+        foods: foods || [],         // Store the foods array if present
         extraData: extraData || {},  // optional additional details
         loggedAt: new Date().toISOString(), // when the log was created
       };
