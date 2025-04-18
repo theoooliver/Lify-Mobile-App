@@ -60,6 +60,14 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
       );
 
       if (Array.isArray(response.data)) {
+        // Log the entire response to see the structure
+        console.log(
+          "Full API response structure:",
+          response.data.length > 0
+            ? JSON.stringify(response.data[0], null, 2)
+            : "No meals found"
+        );
+
         const filteredMeals = response.data.filter((meal: { eatenAt: string }) => {
           if (!meal.eatenAt) {
             return false;
@@ -73,8 +81,56 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
           }
         });
 
-        setMeals(filteredMeals);
+        // Process the meals to ensure fat property exists and is a number
+        const processedMeals = filteredMeals.map((meal: any) => {
+          // First check if the meal has a 'foods' array with fat values
+          let calculatedFat = 0;
+          if (Array.isArray(meal.foods)) {
+            calculatedFat = meal.foods.reduce((sum: number, food: any) => {
+              // Try to get fat from different possible locations
+              const foodFat =
+                food.nutrients && typeof food.nutrients.fat === "number"
+                  ? food.nutrients.fat
+                  : typeof food.fat === "number"
+                  ? food.fat
+                  : 0;
+              return sum + foodFat;
+            }, 0);
+          }
+
+          // If we successfully calculated fat from foods, use that
+          // Otherwise, check direct properties on the meal
+          const fatValue =
+            calculatedFat > 0
+              ? calculatedFat
+              : typeof meal.fat === "number"
+              ? meal.fat
+              : typeof meal.fats === "number"
+              ? meal.fats
+              : typeof meal.fatContent === "number"
+              ? meal.fatContent
+              : 0;
+
+          console.log(
+            `Meal ${meal.mealType} - Calculated fat: ${calculatedFat}, Direct fat: ${meal.fat}, Using: ${fatValue}`
+          );
+
+          return {
+            ...meal,
+            // Ensure all nutritional values are numbers
+            calories: typeof meal.calories === "number" ? meal.calories : 0,
+            protein: typeof meal.protein === "number" ? meal.protein : 0,
+            carbs: typeof meal.carbs === "number" ? meal.carbs : 0,
+            fat: fatValue,
+          };
+        });
+
+        setMeals(processedMeals);
+
+        // Debug the processed meals that will be displayed
+        console.log("Processed meals:", JSON.stringify(processedMeals.slice(0, 2)));
       } else {
+        console.log("API did not return an array:", response.data);
         setMeals([]);
       }
     } catch (error) {
@@ -158,8 +214,9 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
     const totalCalories = meals.reduce((sum, meal) => sum + meal.calories, 0);
     const totalProtein = meals.reduce((sum, meal) => sum + meal.protein, 0);
     const totalCarbs = meals.reduce((sum, meal) => sum + meal.carbs, 0);
-    const totalFat = meals.reduce((sum, meal) => sum + (meal.fat || 0), 0);
+    const totalFat = meals.reduce((sum, meal) => sum + (typeof meal.fat === 'number' ? meal.fat : 0), 0);
 
+    console.log("Calculated totals:", { totalCalories, totalProtein, totalCarbs, totalFat });
     setTotals({ calories: totalCalories, protein: totalProtein, carbs: totalCarbs, fat: totalFat });
   }, [meals]);
 
@@ -383,7 +440,9 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
                 </View>
                 <View style={styles.mealDetailItem}>
                   <MaterialCommunityIcons name="oil" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{item.fat || 0}g fat</Text>
+                  <Text style={styles.mealDetailText}>
+                    {typeof item.fat === 'number' ? item.fat : 0}g fat
+                  </Text>
                 </View>
               </View>
             </View>

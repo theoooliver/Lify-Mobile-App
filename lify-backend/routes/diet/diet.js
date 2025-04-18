@@ -57,8 +57,9 @@ router.post('/mealLog', async (req, res) => {
         protein,    // Protein in grams
         carbs,      // Carbs in grams
         calories,   // Calories in kcal
-        fat,        // New field - fat in grams
         fiber,      // New field - fiber in grams
+        fat,        // Adding fat field to capture the fat value
+        foods,      // Capture foods array if present
         extraData 
       } = req.body;
       

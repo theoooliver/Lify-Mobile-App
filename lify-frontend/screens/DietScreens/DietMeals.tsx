@@ -51,11 +51,11 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
     fat: 0
   });
 
-  // List of available units - simplified
+  // List of available units - updated with API-compatible values
   const units = [
-    { label: "Grams", value: "g" },
-    { label: "Milliliters", value: "ml" },
-    { label: "Units", value: "unit" },
+    { label: "Grams", value: "g", apiValue: "g" },
+    { label: "Milliliters", value: "ml", apiValue: "ml" },
+    { label: "Units", value: "unit", apiValue: "serving" },
   ];
 
   // Update totals when selected foods change
@@ -133,13 +133,29 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
     try {
       setLoading(true);
 
+      // Map the selected unit to the API-compatible unit
+      let apiUnit;
+      switch (unit) {
+        case "unit":
+          apiUnit = "serving"; // The API uses "serving" for whole food units
+          break;
+        case "ml":
+          apiUnit = "ml";
+          break;
+        case "g":
+        default:
+          apiUnit = "g";
+      }
+      
+      console.log(`Getting nutrition for ${amount} ${apiUnit} of food ID ${foodId}`);
+
       const directResponse = await axios.get(
         `https://api.spoonacular.com/food/ingredients/${foodId}/information`,
         {
           params: {
             apiKey: "REDACTED",
             amount,
-            unit,
+            unit: apiUnit,
           },
         }
       );
@@ -153,6 +169,14 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
         {}
       );
 
+      // Debug nutrition values received from API
+      console.log("Nutrition received:", {
+        calories: nutrients.calories || 0,
+        protein: nutrients.protein || 0,
+        carbs: nutrients.carbohydrates || nutrients.carbs || 0,
+        fat: nutrients.fat || 0
+      });
+
       // Create food object
       const foodItem = {
         id: foodId,
@@ -163,6 +187,8 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
         protein: nutrients.protein || 0,
         carbs: nutrients.carbohydrates || nutrients.carbs || 0,
         fat: nutrients.fat || 0,
+        originalUnit: unit,
+        apiUnit: apiUnit // Store the API unit used for reference
       };
 
       // Add or update food in the list
@@ -228,8 +254,14 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
 
   // Handle amount confirmation
   const confirmAmount = () => {
-    // Use 100 as default only if nothing is entered
-    const amount = foodAmount ? parseInt(foodAmount) : 100;
+    // Use 100 as default only if nothing is entered for grams and ml, but use 1 for units
+    let amount;
+    if (foodAmount) {
+      amount = parseInt(foodAmount);
+    } else {
+      // Default to 1 for "unit" measurements and 100 for other units
+      amount = selectedUnit === "unit" ? 1 : 100;
+    }
     
     if (selectedFood) {
       if (editingFoodIndex !== null) {
@@ -285,30 +317,54 @@ const DietMeals = ({ navigation }: { navigation: any }) => {
     setLoading(true);
 
     try {
+      // Ensure all nutrients are properly calculated
+      const mealTotals = selectedFoods.reduce((acc, food) => {
+        return {
+          calories: acc.calories + (food.calories || 0),
+          protein: acc.protein + (food.protein || 0),
+          carbs: acc.carbs + (food.carbs || 0),
+          fat: acc.fat + (food.fat || 0)
+        };
+      }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+      
+      // Debug what we're sending to the API
+      console.log("Sending meal to API:", {
+        mealName: mealName.trim(),
+        calories: mealTotals.calories,
+        protein: mealTotals.protein,
+        carbs: mealTotals.carbs,
+        fat: mealTotals.fat,
+        foodCount: selectedFoods.length
+      });
+
       const token = await getAuthToken();
+      
+      // Create a structured payload that ensures fat is properly named
+      const mealPayload = {
+        mealType: mealName.trim(),
+        calories: mealTotals.calories,
+        protein: mealTotals.protein,
+        carbs: mealTotals.carbs,
+        fat: mealTotals.fat, // Explicitly include fat with the correct property name
+        servings: 1,
+        mealId: `meal-${Date.now()}`,
+        eatenAt: new Date().toISOString(),
+        foods: selectedFoods.map(food => ({
+          name: food.name,
+          amount: food.amount,
+          unit: food.unit,
+          nutrients: {
+            calories: food.calories || 0,
+            protein: food.protein || 0,
+            carbs: food.carbs || 0,
+            fat: food.fat || 0 // Ensure each food has a fat value
+          }
+        }))
+      };
+
       await axios.post(
         `https://lify-app-production.up.railway.app/api/diet/mealLog`,
-        {
-          mealType: mealName.trim(),
-          calories: totals.calories,
-          protein: totals.protein,
-          carbs: totals.carbs,
-          fat: totals.fat,
-          servings: 1, // Default to 1 serving since we're calculating per meal
-          mealId: `meal-${Date.now()}`,
-          eatenAt: new Date().toISOString(),
-          foods: selectedFoods.map(food => ({
-            name: food.name,
-            amount: food.amount,
-            unit: food.unit,
-            nutrients: {
-              calories: food.calories,
-              protein: food.protein,
-              carbs: food.carbs,
-              fat: food.fat
-            }
-          }))
-        },
+        mealPayload,
         {
           headers: {
             Authorization: `Bearer ${token}`,
