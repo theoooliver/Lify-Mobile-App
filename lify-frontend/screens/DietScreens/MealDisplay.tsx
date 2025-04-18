@@ -327,22 +327,22 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
       <View style={styles.totalsContainer}>
         <View style={styles.totalItem}>
           <MaterialCommunityIcons name="fire" size={24} color={COLORS.primary} />
-          <Text style={styles.totalValue}>{totals.calories}</Text>
+          <Text style={styles.totalValue}>{Number(totals.calories).toFixed(1)}</Text>
           <Text style={styles.totalLabel}>Calories</Text>
         </View>
         <View style={styles.totalItem}>
           <MaterialCommunityIcons name="food-steak" size={24} color={COLORS.primary} />
-          <Text style={styles.totalValue}>{totals.protein}g</Text>
+          <Text style={styles.totalValue}>{Number(totals.protein).toFixed(1)}g</Text>
           <Text style={styles.totalLabel}>Protein</Text>
         </View>
         <View style={styles.totalItem}>
           <MaterialCommunityIcons name="bread-slice" size={24} color={COLORS.primary} />
-          <Text style={styles.totalValue}>{totals.carbs}g</Text>
+          <Text style={styles.totalValue}>{Number(totals.carbs).toFixed(1)}g</Text>
           <Text style={styles.totalLabel}>Carbs</Text>
         </View>
         <View style={styles.totalItem}>
           <MaterialCommunityIcons name="oil" size={24} color={COLORS.primary} />
-          <Text style={styles.totalValue}>{totals.fat}g</Text>
+          <Text style={styles.totalValue}>{Number(totals.fat).toFixed(1)}g</Text>
           <Text style={styles.totalLabel}>Fat</Text>
         </View>
       </View>
@@ -428,20 +428,20 @@ const MealDisplay = ({ navigation }: { navigation: any }) => {
               <View style={styles.mealDetails}>
                 <View style={styles.mealDetailItem}>
                   <MaterialCommunityIcons name="fire" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{item.calories} kcal</Text>
+                  <Text style={styles.mealDetailText}>{Number(item.calories).toFixed(1)} kcal</Text>
                 </View>
                 <View style={styles.mealDetailItem}>
                   <MaterialCommunityIcons name="food-steak" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{item.protein}g protein</Text>
+                  <Text style={styles.mealDetailText}>{Number(item.protein).toFixed(1)}g protein</Text>
                 </View>
                 <View style={styles.mealDetailItem}>
                   <MaterialCommunityIcons name="bread-slice" size={18} color={COLORS.primary} />
-                  <Text style={styles.mealDetailText}>{item.carbs}g carbs</Text>
+                  <Text style={styles.mealDetailText}>{Number(item.carbs).toFixed(1)}g carbs</Text>
                 </View>
                 <View style={styles.mealDetailItem}>
                   <MaterialCommunityIcons name="oil" size={18} color={COLORS.primary} />
                   <Text style={styles.mealDetailText}>
-                    {typeof item.fat === 'number' ? item.fat : 0}g fat
+                    {Number(typeof item.fat === 'number' ? item.fat : 0).toFixed(1)}g fat
                   </Text>
                 </View>
               </View>

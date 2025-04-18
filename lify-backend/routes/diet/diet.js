@@ -68,16 +68,33 @@ router.post('/mealLog', async (req, res) => {
         return res.status(400).json({ error: 'mealType, mealId, servings, and eatenAt are required.' });
       }
   
+      // Log the meal data being saved for debugging
+      console.log('Saving meal with fat content:', fat);
+      
+      // Format nutrition values to one decimal place
+      const formatValue = (value) => {
+        if (value === null || value === undefined) return null;
+        return parseFloat(parseFloat(value).toFixed(1));
+      };
+      
       const logData = {
         mealType,            // e.g., "breakfast", "lunch", "dinner", "snack"
         mealId,              // could be a reference to a recipe or product
         servings,            // number of servings consumed
         eatenAt,             // when the meal was eaten (ISO string)
-        protein: protein || null,    // Protein in grams
-        carbs: carbs || null,        // Carbs in grams
-        calories: calories || null,  // Calories in kcal
-        fat: fat || null,            // Fat in grams
-        fiber: fiber || null,        // Fiber in grams
+        protein: formatValue(protein),    // Format to one decimal
+        carbs: formatValue(carbs),        // Format to one decimal
+        calories: formatValue(calories),  // Format to one decimal
+        fat: formatValue(fat),            // Format to one decimal
+        foods: Array.isArray(foods) ? foods.map(food => ({
+          ...food,
+          nutrients: food.nutrients ? {
+            calories: formatValue(food.nutrients.calories),
+            protein: formatValue(food.nutrients.protein),
+            carbs: formatValue(food.nutrients.carbs),
+            fat: formatValue(food.nutrients.fat)
+          } : food.nutrients
+        })) : [],
         extraData: extraData || {},  // optional additional details
         loggedAt: new Date().toISOString(), // when the log was created
       };
@@ -265,14 +282,16 @@ router.get('/nutrition/information/:id', async (req, res) => {
       return acc;
     }, {});
     
-    // Format the response to include only the data we need
+    // Format the response to include only the data we need with one decimal place
+    const formatValue = (value) => parseFloat(parseFloat(value || 0).toFixed(1));
+    
     const nutritionData = {
       id,
       name,
-      calories: nutrients.calories?.amount || 0,
-      protein: nutrients.protein?.amount || 0,
-      carbs: nutrients.carbohydrates?.amount || 0,
-      fat: nutrients.fat?.amount || 0,
+      calories: formatValue(nutrients.calories?.amount),
+      protein: formatValue(nutrients.protein?.amount),
+      carbs: formatValue(nutrients.carbohydrates?.amount),
+      fat: formatValue(nutrients.fat?.amount),
       amount,
       unit,
     };
