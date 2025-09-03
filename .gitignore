@@ -80,3 +80,8 @@ lify-frontend/android/.gradle/
 
 # typescript
 *.tsbuildinfo
+
+# Gitleaks reports
+gitleaks-report.*
+*.sarif
+*.csv
