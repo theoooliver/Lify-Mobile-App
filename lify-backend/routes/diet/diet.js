@@ -6,6 +6,8 @@ const admin = require('../../config/firebase'); // Firebase Admin instance
 const router = express.Router();
 const firestore = admin.firestore(); // This initializes Firestore for use
 
+const DIET_API_KEY = process.env.DIET_API_KEY; // Use environment variable for API key
+
 // GET for recipes only
 router.get('/recipes', async (req, res) => {
   const query = req.query.query || ''; // Get search query from URL, default to empty string
@@ -14,7 +16,7 @@ router.get('/recipes', async (req, res) => {
     const response = await axios.get('https://api.spoonacular.com/recipes/complexSearch', {
       params: {
         query,
-        apiKey: "REDACTED", // Hide this later
+        apiKey: DIET_API_KEY, // Use DIET_API_KEY here
         number: 10, // Optional: limit the number of results
       },
     });
@@ -33,7 +35,7 @@ router.get('/products', async (req, res) => {
       const response = await axios.get('https://api.spoonacular.com/food/products/search', {
         params: {
           query,
-          apiKey: process.env.SPOONACULAR_API_KEY, // Ensure your API key is stored in env variables
+          apiKey: DIET_API_KEY, // Use DIET_API_KEY here
           number: 10  // Number of results to return
         },
       });
@@ -236,7 +238,7 @@ router.get('/nutrition/search', async (req, res) => {
     const response = await axios.get('https://api.spoonacular.com/food/ingredients/search', {
       params: {
         query,
-        apiKey: "REDACTED", // Use env variable in production
+        apiKey: DIET_API_KEY, // Use DIET_API_KEY here
         number: 5, // Limit results to 5 items
         metaInformation: true,
       },
@@ -266,7 +268,7 @@ router.get('/nutrition/information/:id', async (req, res) => {
     
     const response = await axios.get(`https://api.spoonacular.com/food/ingredients/${id}/information`, {
       params: {
-        apiKey: "REDACTED", // Use env variable in production
+        apiKey: DIET_API_KEY, // Use DIET_API_KEY here
         amount,
         unit,
       },

@@ -7,26 +7,14 @@ const admin = require('../../config/firebase');
 const db = admin.firestore();
 
 // Get API key from environment variables
-const googleMapsApiKey = "AIzaSyAJ7t-i3cGFwmhdrZkKBw0eUZ2LVshZQyY";
+const googleMapsApiKey = process.env.GOOGLE_API_KEY;
 
-// Middleware to extract user ID from the request
-const extractUserId = (req, res, next) => {
-  if (!req.user || !req.user.uid) {
-    return res.status(401).json({ error: 'User not authenticated.' });
-  }
-  req.userId = req.user.uid;
+// optional: middleware to ensure key exists
+const requireGoogleKey = (req, res, next) => {
+  if (!googleMapsApiKey) return res.status(500).json({ error: 'Google API key not configured' });
   next();
 };
-
-router.use(extractUserId);
-
-// Add a middleware to check if API key is configured
-router.use((req, res, next) => {
-  if (!googleMapsApiKey) {
-    return res.status(500).json({ error: 'Google Maps API key not configured' });
-  }
-  next();
-});
+router.use(requireGoogleKey);
 
 /**
  * GET /api/run-google/google-route?goal=5&lat=40.7128&lng=-74.0060&loop=true&shape=circle
