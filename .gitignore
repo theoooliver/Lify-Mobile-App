@@ -41,15 +41,29 @@ yarn-error.*
 lify-backend/.env
 lify-backend/serviceAccountKey.json
 
-# Android/iOS sensitive or generated
-lify-frontend/android/app/debug.keystore
-lify-frontend/android/app/release.keystore
-lify-frontend/android/app/google-services.json   # considere não versionar em público
-lify-frontend/ios/GoogleService-Info.plist       # se existir
+# iOS/Android (raiz)
+ios/.xcode.env
+ios/.xcode.env.local
+ios/Pods/
+ios/build/
+ios/GoogleService-Info.plist
+android/.gradle/
+android/app/build/
+android/app/debug.keystore
+android/app/release.keystore
+android/app/google-services.json
+
+# iOS/Android (dentro de lify-frontend)
 lify-frontend/ios/.xcode.env
 lify-frontend/ios/.xcode.env.local
+lify-frontend/ios/Pods/
 lify-frontend/ios/build/
+lify-frontend/ios/GoogleService-Info.plist
+lify-frontend/android/.gradle/
 lify-frontend/android/app/build/
+lify-frontend/android/app/debug.keystore
+lify-frontend/android/app/release.keystore
+lify-frontend/android/app/google-services.json
 
 # Credentials/keys
 *.keystore
