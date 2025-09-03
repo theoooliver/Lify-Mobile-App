@@ -32,5 +32,37 @@ yarn-error.*
 # local env files
 .env*.local
 
+# General env files
+.env
+.env.*
+!.env.example
+
+# Backend secrets
+lify-backend/.env
+lify-backend/serviceAccountKey.json
+
+# Android/iOS sensitive or generated
+lify-frontend/android/app/debug.keystore
+lify-frontend/android/app/release.keystore
+lify-frontend/android/app/google-services.json   # considere não versionar em público
+lify-frontend/ios/GoogleService-Info.plist       # se existir
+lify-frontend/ios/.xcode.env
+lify-frontend/ios/.xcode.env.local
+lify-frontend/ios/build/
+lify-frontend/android/app/build/
+
+# Credentials/keys
+*.keystore
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+
+# CocoaPods (opcional ignorar Pods)
+lify-frontend/ios/Pods/
+
+# Gradle caches
+.gradle/
+lify-frontend/android/.gradle/
+
 # typescript
 *.tsbuildinfo
