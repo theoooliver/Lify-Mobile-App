@@ -1,0 +1,8 @@
+[allowlist]
+paths = [
+  "lify-frontend/firebaseConfig.ts",
+  "lify-frontend/firebaseConfig.js",
+  "lify-frontend/google-services.json",
+  "lify-frontend/android/app/google-services.json",
+  "lify-frontend/ios/GoogleService-Info.plist"
+]
